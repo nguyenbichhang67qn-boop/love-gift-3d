@@ -50,18 +50,6 @@
     <!-- Thông báo trạng thái nhỏ nếu có -->
     <div id="giftToast" class="pointer-events-none fixed top-14 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-full bg-rose-950/80 border border-rose-400/30 text-[11px] text-rose-100 hidden"></div>
 
-    <!-- Thanh điều khiển dưới cùng -->
-    <div class="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5 px-3 py-2 rounded-2xl bg-black/60 border border-white/15 backdrop-blur-md shadow-2xl">
-        <button id="toggleHeartModeBtn" type="button"
-            class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-semibold transition shadow-lg shadow-rose-600/30 whitespace-nowrap">
-            Trái Tim Hạt 3D
-        </button>
-        <a id="goQrPageBtn" href="./qr.html"
-            class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-pink-100 text-xs sm:text-sm font-medium border border-white/15 transition whitespace-nowrap">
-            Trang Tạo QR
-        </a>
-    </div>
-
     <script>
         (function () {
             const STORAGE_PHOTOS_KEY = "love_gift_3d_memory_photos_v1";
@@ -85,8 +73,6 @@
 
             const canvas = document.getElementById("gift3dCanvas");
             const ctx = canvas ? canvas.getContext("2d") : null;
-            const toggleHeartBtn = document.getElementById("toggleHeartModeBtn");
-            const goQrPageBtn = document.getElementById("goQrPageBtn");
             const toastEl = document.getElementById("giftToast");
 
             const state3D = {
@@ -529,21 +515,10 @@
 
             function setHeartMode(enabled) {
                 state3D.heartMode = Boolean(enabled);
-                if (toggleHeartBtn) {
-                    toggleHeartBtn.className = state3D.heartMode
-                        ? "px-4 py-2 rounded-xl bg-pink-500 hover:bg-pink-400 text-white text-xs sm:text-sm font-semibold transition shadow-lg shadow-pink-500/40 whitespace-nowrap"
-                        : "px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-semibold transition shadow-lg shadow-rose-600/30 whitespace-nowrap";
-                }
             }
 
             function bindEvents() {
                 window.addEventListener("resize", resizeCanvas);
-
-                if (toggleHeartBtn) {
-                    toggleHeartBtn.addEventListener("click", () => {
-                        setHeartMode(!state3D.heartMode);
-                    });
-                }
 
                 if (!canvas) return;
 
