@@ -2,12 +2,23 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Trang Quà Tặng 3D</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Pacifico&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ["Inter", "sans-serif"],
+                        script: ["Pacifico", "cursive"]
+                    }
+                }
+            }
+        };
+    </script>
     <style>
-        /* Khóa cuộn trang để thao tác kéo xoay 3D mượt mà trên cả điện thoại lẫn máy tính */
         html, body {
             margin: 0;
             padding: 0;
@@ -16,392 +27,591 @@
             overflow: hidden;
             background-color: #09040a;
             font-family: "Inter", sans-serif;
-            touch-action: none;
             user-select: none;
             -webkit-user-select: none;
         }
-        #giftCanvas3D {
+        canvas#gift3dCanvas {
             display: block;
             width: 100%;
             height: 100%;
+            touch-action: none;
         }
     </style>
 </head>
-<body class="text-slate-100 antialiased">
-    <!-- Canvas hiển thị toàn bộ không gian 3D -->
-    <canvas id="giftCanvas3D"></canvas>
+<body class="bg-[#09040a] text-white">
+    <!-- Không gian Canvas 3D toàn màn hình -->
+    <canvas id="gift3dCanvas"></canvas>
 
-    <!-- Dòng gợi ý thao tác phía trên -->
-    <div class="pointer-events-none fixed top-4 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/10 text-[11px] sm:text-xs text-pink-200 whitespace-nowrap">
+    <!-- Nhãn hướng dẫn phía trên -->
+    <div class="pointer-events-none fixed top-4 left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-full bg-black/55 border border-white/15 backdrop-blur-md text-[11px] sm:text-xs text-pink-100 whitespace-nowrap shadow-lg">
         Kéo để xoay 3D • Chạm 2 lần để bật/tắt Trái Tim Hạt
     </div>
 
-    <!-- Cụm nút điều khiển nổi phía dưới -->
-    <div class="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5 px-3 py-2 rounded-2xl bg-black/65 backdrop-blur-md border border-white/15 shadow-2xl">
-        <button type="button" id="toggleHeart3DBtn"
-            class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-medium transition shadow-lg shadow-rose-600/30 whitespace-nowrap">
+    <!-- Thông báo trạng thái nhỏ nếu có -->
+    <div id="giftToast" class="pointer-events-none fixed top-14 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-full bg-rose-950/80 border border-rose-400/30 text-[11px] text-rose-100 hidden"></div>
+
+    <!-- Thanh điều khiển dưới cùng -->
+    <div class="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5 px-3 py-2 rounded-2xl bg-black/60 border border-white/15 backdrop-blur-md shadow-2xl">
+        <button id="toggleHeartModeBtn" type="button"
+            class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-semibold transition shadow-lg shadow-rose-600/30 whitespace-nowrap">
             Trái Tim Hạt 3D
         </button>
-        <a href="./qr.html"
-            class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-100 text-xs sm:text-sm font-medium transition whitespace-nowrap">
+        <a id="goQrPageBtn" href="./qr.html"
+            class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-pink-100 text-xs sm:text-sm font-medium border border-white/15 transition whitespace-nowrap">
             Trang Tạo QR
         </a>
     </div>
 
     <script>
-        // Danh sách câu chữ lãng mạn bay trong không gian 3D và mưa chữ nền
-        const PHRASES = [
-            "Yêu em rất nhiều",
-            "Mãi bên nhau",
-            "Hạnh phúc",
-            "My Love",
-            "14/02",
-            "Forever & Always"
-        ];
+        (function () {
+            const STORAGE_PHOTOS_KEY = "love_gift_3d_memory_photos_v1";
+            const STORAGE_GIFT_PAYLOAD_KEY = "love_gift_3d_payload_v1";
 
-        // Danh sách các thẻ kỷ niệm 3D xoay quanh không gian
-        const MEMORY_CARDS = [
-            { title: "With You", sub: "Ảnh kỷ niệm #1", colorA: "#fb7185", colorB: "#9f1239" },
-            { title: "Sweet Memory", sub: "Ảnh kỷ niệm #2", colorA: "#f472b6", colorB: "#831843" },
-            { title: "My Love", sub: "Ảnh kỷ niệm #3", colorA: "#fda4af", colorB: "#be123c" },
-            { title: "14/02", sub: "Ảnh kỷ niệm #4", colorA: "#fb923c", colorB: "#9a3412" }
-        ];
+            const FALLBACK_CARDS = [
+                { title: "With You", sub: "Ảnh kỷ niệm #1", colorA: "#fb7185", colorB: "#be123c" },
+                { title: "Sweet Memory", sub: "Ảnh kỷ niệm #2", colorA: "#f472b6", colorB: "#9d174d" },
+                { title: "My Love", sub: "Ảnh kỷ niệm #3", colorA: "#e879f9", colorB: "#86198f" },
+                { title: "14/02", sub: "Ảnh kỷ niệm #4", colorA: "#fb923c", colorB: "#9a3412" }
+            ];
 
-        // Trạng thái góc quay 3D, chế độ trái tim hạt và hiệu ứng
-        const giftState = {
-            rotX: -0.06,
-            rotY: 0,
-            targetRotX: -0.06,
-            targetRotY: 0,
-            heartMode: false,
-            animId: null,
-            rainDrops: [],
-            floatingTexts: [],
-            cards3D: [],
-            heartParticles: [],
-            lastTapTime: 0
-        };
+            const AMBIENT_PHRASES = [
+                "Yêu em rất nhiều",
+                "Forever & Always",
+                "Mãi bên nhau",
+                "14/02",
+                "My Love",
+                "Hạnh phúc"
+            ];
 
-        /**
-         * Đồng bộ kích thước canvas theo khung nhìn và mật độ điểm ảnh (DPR)
-         */
-        function resizeCanvas() {
-            const canvas = document.getElementById("giftCanvas3D");
-            if (!canvas) return;
-            try {
-                const dpr = Math.min(window.devicePixelRatio || 1, 2);
-                const width = window.innerWidth;
-                const height = window.innerHeight;
-                canvas.width = Math.floor(width * dpr);
-                canvas.height = Math.floor(height * dpr);
-                const ctx = canvas.getContext("2d");
-                if (ctx) {
-                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                }
-            } catch (err) {
-                console.error("Lỗi đổi kích thước canvas:", err);
-            }
-        }
+            const canvas = document.getElementById("gift3dCanvas");
+            const ctx = canvas ? canvas.getContext("2d") : null;
+            const toggleHeartBtn = document.getElementById("toggleHeartModeBtn");
+            const goQrPageBtn = document.getElementById("goQrPageBtn");
+            const toastEl = document.getElementById("giftToast");
 
-        /**
-         * Khởi tạo các thành phần mưa chữ, câu chữ 3D, thẻ kỷ niệm và hạt trái tim 3D
-         */
-        function initEntities() {
-            const width = window.innerWidth;
-            const height = window.innerHeight;
-
-            giftState.rainDrops = Array.from({ length: 28 }, (_, i) => ({
-                x: (i * 97) % Math.max(width, 320),
-                y: (i * 131) % Math.max(height, 480),
-                speed: 0.7 + (i % 5) * 0.25,
-                text: PHRASES[i % PHRASES.length],
-                size: 12 + (i % 4) * 2,
-                alpha: 0.16 + (i % 4) * 0.05
-            }));
-
-            giftState.floatingTexts = Array.from({ length: 18 }, (_, i) => {
-                const angle = (i / 18) * Math.PI * 2;
-                const radius = 190 + (i % 3) * 85;
-                return {
-                    text: PHRASES[i % PHRASES.length],
-                    x: Math.cos(angle) * radius,
-                    y: ((i % 7) - 3) * 58,
-                    z: Math.sin(angle) * radius,
-                    size: i % 3 === 0 ? 22 : 17,
-                    isScript: i % 2 === 0
-                };
-            });
-
-            giftState.cards3D = MEMORY_CARDS.map((item, idx) => {
-                const angle = (idx / MEMORY_CARDS.length) * Math.PI * 2 + 0.4;
-                const radius = 230;
-                return {
-                    ...item,
-                    x: Math.cos(angle) * radius,
-                    y: (idx % 2 === 0 ? -1 : 1) * 42,
-                    z: Math.sin(angle) * radius,
-                    w: 118,
-                    h: 152
-                };
-            });
-
-            giftState.heartParticles = Array.from({ length: 240 }, (_, i) => {
-                const t = (i / 240) * Math.PI * 2;
-                const hx = 16 * Math.pow(Math.sin(t), 3);
-                const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
-                const spread = 0.65 + ((i * 17) % 10) * 0.05;
-                const zBand = (((i * 29) % 19) - 9) * 7;
-                return {
-                    tx: hx * 11.5 * spread,
-                    ty: hy * 11.5 * spread - 12,
-                    tz: zBand,
-                    px: Math.cos(t * 3) * 260,
-                    py: Math.sin(t * 2) * 220,
-                    pz: Math.sin(t * 5) * 240,
-                    r: 1.8 + (i % 3) * 1.1,
-                    color: i % 3 === 0 ? "#fda4af" : i % 2 === 0 ? "#fb7185" : "#ff2e63"
-                };
-            });
-        }
-
-        /**
-         * Chiếu tọa độ 3D sang tọa độ 2D trên màn hình
-         */
-        function project3D(x, y, z, width, height) {
-            const cosY = Math.cos(giftState.rotY);
-            const sinY = Math.sin(giftState.rotY);
-            const cosX = Math.cos(giftState.rotX);
-            const sinX = Math.sin(giftState.rotX);
-
-            const x1 = x * cosY - z * sinY;
-            const z1 = x * sinY + z * cosY;
-
-            const y2 = y * cosX - z1 * sinX;
-            const z2 = y * sinX + z1 * cosX;
-
-            const fov = 560;
-            const depth = fov + z2 + 320;
-            const scale = Math.max(0.22, fov / Math.max(80, depth));
-
-            return {
-                sx: width / 2 + x1 * scale,
-                sy: height / 2 + y2 * scale,
-                scale,
-                zDepth: z2
+            const state3D = {
+                width: window.innerWidth || 1280,
+                height: window.innerHeight || 720,
+                dpr: Math.min(window.devicePixelRatio || 1, 2),
+                heartMode: false,
+                rotX: 0.14,
+                rotY: 0,
+                targetRotX: 0.14,
+                targetRotY: 0,
+                autoRotateSpeed: 0.0038,
+                dragging: false,
+                lastX: 0,
+                lastY: 0,
+                lastTapTime: 0,
+                time: 0,
+                photoDataUrls: [],
+                photoImages: [],
+                cards3D: [],
+                heartParticles: [],
+                floatingTexts: []
             };
-        }
 
-        /**
-         * Vẽ trái tim trên mặt thẻ kỷ niệm 3D
-         */
-        function drawCardHeart(ctx, cx, cy, size) {
-            ctx.beginPath();
-            ctx.moveTo(cx, cy + size * 0.25);
-            ctx.bezierCurveTo(cx, cy - size * 0.2, cx - size * 0.55, cy - size * 0.2, cx - size * 0.55, cy + size * 0.15);
-            ctx.bezierCurveTo(cx - size * 0.55, cy + size * 0.45, cx - size * 0.15, cy + size * 0.65, cx, cy + size * 0.85);
-            ctx.bezierCurveTo(cx + size * 0.15, cy + size * 0.65, cx + size * 0.55, cy + size * 0.45, cx + size * 0.55, cy + size * 0.15);
-            ctx.bezierCurveTo(cx + size * 0.55, cy - size * 0.2, cx, cy - size * 0.2, cx, cy + size * 0.25);
-            ctx.closePath();
-            ctx.fill();
-        }
+            function showToast(message) {
+                if (!toastEl || !message) return;
+                toastEl.textContent = message;
+                toastEl.classList.remove("hidden");
+                clearTimeout(showToast._timer);
+                showToast._timer = setTimeout(() => {
+                    toastEl.classList.add("hidden");
+                }, 2800);
+            }
 
-        /**
-         * Vẽ khung hình hoạt ảnh 3D theo từng nhịp animation
-         */
-        function renderFrame() {
-            const canvas = document.getElementById("giftCanvas3D");
-            if (!canvas) return;
-            const ctx = canvas.getContext("2d");
-            if (!ctx) return;
+            /**
+             * Tạo đường vẽ hình chữ nhật bo góc tương thích mọi trình duyệt
+             */
+            function traceRoundedRect(context, x, y, w, h, r) {
+                const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+                context.beginPath();
+                context.moveTo(x + radius, y);
+                context.lineTo(x + w - radius, y);
+                context.quadraticCurveTo(x + w, y, x + w, y + radius);
+                context.lineTo(x + w, y + h - radius);
+                context.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+                context.lineTo(x + radius, y + h);
+                context.quadraticCurveTo(x, y + h, x, y + h - radius);
+                context.lineTo(x, y + radius);
+                context.quadraticCurveTo(x, y, x + radius, y);
+                context.closePath();
+            }
 
-            try {
-                const width = window.innerWidth;
-                const height = window.innerHeight;
+            /**
+             * Vẽ biểu tượng trái tim nhỏ trên thẻ dự phòng
+             */
+            function drawMiniHeart(context, cx, cy, size, fillStyle) {
+                context.save();
+                context.fillStyle = fillStyle || "#ffffff";
+                context.beginPath();
+                context.moveTo(cx, cy + size * 0.25);
+                context.bezierCurveTo(cx, cy - size * 0.25, cx - size * 0.55, cy - size * 0.25, cx - size * 0.55, cy + size * 0.12);
+                context.bezierCurveTo(cx - size * 0.55, cy + size * 0.45, cx - size * 0.15, cy + size * 0.68, cx, cy + size * 0.88);
+                context.bezierCurveTo(cx + size * 0.15, cy + size * 0.68, cx + size * 0.55, cy + size * 0.45, cx + size * 0.55, cy + size * 0.12);
+                context.bezierCurveTo(cx + size * 0.55, cy - size * 0.25, cx, cy - size * 0.25, cx, cy + size * 0.25);
+                context.closePath();
+                context.fill();
+                context.restore();
+            }
 
-                const grad = ctx.createRadialGradient(
-                    width * 0.5, height * 0.45, 40,
-                    width * 0.5, height * 0.5, Math.max(width, height) * 0.75
+            /**
+             * Vẽ mặt trước của từng thẻ kỷ niệm 3D (ưu tiên ảnh kỷ niệm nếu đã chọn)
+             */
+            function drawMemoryCardFace(context, card, sx, sy, w, h, scale) {
+                const left = sx - w / 2;
+                const top = sy - h / 2;
+                const radius = Math.max(10, 18 * scale);
+
+                context.save();
+                traceRoundedRect(context, left, top, w, h, radius);
+                context.clip();
+
+                const hasPhoto = Boolean(
+                    card.photoImg &&
+                    card.photoImg.complete &&
+                    card.photoImg.naturalWidth > 0 &&
+                    card.photoImg.naturalHeight > 0
                 );
-                grad.addColorStop(0, "#290a18");
-                grad.addColorStop(0.55, "#12050d");
-                grad.addColorStop(1, "#060205");
-                ctx.fillStyle = grad;
-                ctx.fillRect(0, 0, width, height);
 
-                giftState.targetRotY += 0.0035;
-                giftState.rotX += (giftState.targetRotX - giftState.rotX) * 0.08;
-                giftState.rotY += (giftState.targetRotY - giftState.rotY) * 0.08;
+                if (hasPhoto) {
+                    const img = card.photoImg;
+                    const imgAspect = img.naturalWidth / img.naturalHeight;
+                    const boxAspect = w / h;
+                    let dw = w;
+                    let dh = h;
+                    let dx = left;
+                    let dy = top;
 
-                ctx.save();
-                ctx.font = "500 13px 'Inter', sans-serif";
-                ctx.textAlign = "center";
-                for (const drop of giftState.rainDrops) {
-                    drop.y += drop.speed;
-                    if (drop.y > height + 30) {
-                        drop.y = -24;
+                    if (imgAspect > boxAspect) {
+                        dw = h * imgAspect;
+                        dx = left - (dw - w) / 2;
+                    } else {
+                        dh = w / imgAspect;
+                        dy = top - (dh - h) / 2;
                     }
-                    ctx.fillStyle = `rgba(251, 182, 206, ${drop.alpha})`;
-                    ctx.fillText(drop.text, drop.x, drop.y);
+                    context.drawImage(img, dx, dy, dw, dh);
+
+                    // Lớp phủ tối nhẹ phía dưới để chữ chú thích luôn dễ đọc
+                    const overlay = context.createLinearGradient(0, top + h * 0.45, 0, top + h);
+                    overlay.addColorStop(0, "rgba(0, 0, 0, 0)");
+                    overlay.addColorStop(1, "rgba(9, 4, 10, 0.78)");
+                    context.fillStyle = overlay;
+                    context.fillRect(left, top, w, h);
+                } else {
+                    const grad = context.createLinearGradient(left, top, left + w, top + h);
+                    grad.addColorStop(0, card.colorA || "#fb7185");
+                    grad.addColorStop(1, card.colorB || "#9f1239");
+                    context.fillStyle = grad;
+                    context.fillRect(left, top, w, h);
+
+                    drawMiniHeart(context, sx, sy - h * 0.14, Math.max(16, 26 * scale), "rgba(255,255,255,0.92)");
                 }
-                ctx.restore();
 
-                if (!giftState.heartMode) {
-                    const renderables = [];
+                context.fillStyle = "#ffffff";
+                context.font = `700 ${Math.max(10, Math.round(12 * scale))}px 'Inter', sans-serif`;
+                context.textAlign = "center";
+                context.textBaseline = "middle";
+                context.fillText(card.title || "My Love", sx, top + h - Math.max(24, 32 * scale));
 
-                    for (const item of giftState.floatingTexts) {
-                        const p = project3D(item.x, item.y, item.z, width, height);
-                        renderables.push({ type: "text", zDepth: p.zDepth, p, item });
-                    }
+                context.fillStyle = "rgba(255, 228, 230, 0.9)";
+                context.font = `500 ${Math.max(9, Math.round(10 * scale))}px 'Inter', sans-serif`;
+                context.fillText(card.sub || "Ảnh kỷ niệm", sx, top + h - Math.max(11, 15 * scale));
 
-                    for (const card of giftState.cards3D) {
-                        const p = project3D(card.x, card.y, card.z, width, height);
-                        renderables.push({ type: "card", zDepth: p.zDepth, p, card });
-                    }
+                context.strokeStyle = "rgba(255, 255, 255, 0.28)";
+                context.lineWidth = Math.max(1, 1.5 * scale);
+                traceRoundedRect(context, left, top, w, h, radius);
+                context.stroke();
+                context.restore();
+            }
 
-                    renderables.sort((a, b) => b.zDepth - a.zDepth);
+            /**
+             * Đọc dữ liệu quà tặng từ URL (?gift=... hoặc #gift=...) hoặc localStorage khi quét QR
+             */
+            function parseGiftPayloadFromUrl() {
+                try {
+                    const searchParams = new URLSearchParams(window.location.search || "");
+                    let raw = searchParams.get("gift") || searchParams.get("data") || "";
+                    const hashRaw = window.location.hash ? window.location.hash.replace(/^#/, "") : "";
+                    const hashParams = new URLSearchParams(hashRaw);
 
-                    for (const entry of renderables) {
-                        if (entry.type === "text") {
-                            const { sx, sy, scale, zDepth } = entry.p;
-                            const alpha = Math.max(0.22, Math.min(0.95, (zDepth + 360) / 560));
-                            ctx.save();
-                            ctx.globalAlpha = alpha;
-                            ctx.fillStyle = "#ffe4e6";
-                            const fontSize = Math.max(12, Math.round(entry.item.size * scale));
-                            ctx.font = entry.item.isScript
-                                ? `${fontSize}px 'Pacifico', cursive`
-                                : `600 ${fontSize}px 'Inter', sans-serif`;
-                            ctx.textAlign = "center";
-                            ctx.textBaseline = "middle";
-                            ctx.fillText(entry.item.text, sx, sy);
-                            ctx.restore();
-                        } else {
-                            const { sx, sy, scale, zDepth } = entry.p;
-                            const w = entry.card.w * scale;
-                            const h = entry.card.h * scale;
-                            const alpha = Math.max(0.3, Math.min(1, (zDepth + 360) / 520));
-
-                            ctx.save();
-                            ctx.globalAlpha = alpha;
-                            const cardGrad = ctx.createLinearGradient(sx - w / 2, sy - h / 2, sx + w / 2, sy + h / 2);
-                            cardGrad.addColorStop(0, entry.card.colorA);
-                            cardGrad.addColorStop(1, entry.card.colorB);
-
-                            ctx.fillStyle = cardGrad;
-                            ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
-                            ctx.lineWidth = Math.max(1, 2 * scale);
-                            ctx.beginPath();
-                            ctx.roundRect(sx - w / 2, sy - h / 2, w, h, 18 * scale);
-                            ctx.fill();
-                            ctx.stroke();
-
-                            ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
-                            drawCardHeart(ctx, sx, sy - h * 0.24, Math.max(18, 36 * scale));
-
-                            ctx.fillStyle = "#ffffff";
-                            ctx.font = `700 ${Math.max(10, Math.round(13 * scale))}px 'Inter', sans-serif`;
-                            ctx.textAlign = "center";
-                            ctx.fillText(entry.card.title, sx, sy + h * 0.24);
-
-                            ctx.fillStyle = "rgba(255, 241, 242, 0.85)";
-                            ctx.font = `400 ${Math.max(8, Math.round(10 * scale))}px 'Inter', sans-serif`;
-                            ctx.fillText(entry.card.sub, sx, sy + h * 0.38);
-                            ctx.restore();
+                    if (!raw && hashRaw) {
+                        raw = hashParams.get("gift") || hashParams.get("data") || "";
+                        if (!raw) {
+                            const match = hashRaw.match(/(?:^|&)gift=([^&]+)/i) || hashRaw.match(/(?:^|&)data=([^&]+)/i);
+                            if (match && match[1]) {
+                                raw = decodeURIComponent(match[1]);
+                            }
                         }
                     }
-                } else {
-                    const pulse = 1 + Math.sin(performance.now() * 0.004) * 0.04;
-                    for (const pt of giftState.heartParticles) {
-                        pt.px += (pt.tx * pulse - pt.px) * 0.08;
-                        pt.py += (pt.ty * pulse - pt.py) * 0.08;
-                        pt.pz += (pt.tz * pulse - pt.pz) * 0.08;
 
-                        const p = project3D(pt.px, pt.py, pt.pz, width, height);
-                        const radius = Math.max(1.2, pt.r * p.scale);
-                        ctx.save();
-                        ctx.globalAlpha = Math.max(0.25, Math.min(0.95, (p.zDepth + 240) / 420));
-                        ctx.fillStyle = pt.color;
-                        ctx.beginPath();
-                        ctx.arc(p.sx, p.sy, radius, 0, Math.PI * 2);
-                        ctx.fill();
-                        ctx.restore();
+                    const autoHeart =
+                        searchParams.get("heart") === "1" ||
+                        searchParams.get("3d") === "1" ||
+                        hashParams.get("heart") === "1" ||
+                        hashParams.get("3d") === "1" ||
+                        /heart|3d/i.test(hashRaw);
+
+                    if (!raw) {
+                        return autoHeart ? { heart: true } : null;
+                    }
+
+                    if (raw === "1" || raw.toLowerCase() === "true") {
+                        return { heart: true };
+                    }
+
+                    try {
+                        const parsed = JSON.parse(raw);
+                        if (parsed && typeof parsed === "object") {
+                            if (autoHeart) parsed.heart = true;
+                            return parsed;
+                        }
+                    } catch (_) {
+                        // Thử giải mã base64 nếu chuỗi được mã hóa base64
+                        const normalized = raw.replace(/-/g, "+").replace(/_/g, "/");
+                        const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+                        const decoded = decodeURIComponent(escape(atob(padded)));
+                        const parsedB64 = JSON.parse(decoded);
+                        if (parsedB64 && typeof parsedB64 === "object") {
+                            if (autoHeart) parsedB64.heart = true;
+                            return parsedB64;
+                        }
+                    }
+                } catch (err) {
+                    return null;
+                }
+                return null;
+            }
+
+            /**
+             * Nạp danh sách ảnh kỷ niệm lưu từ trang qr.html hoặc URL QR vào các thẻ 3D
+             */
+            function loadMemoryPhotos() {
+                let photos = [];
+                const urlPayload = parseGiftPayloadFromUrl();
+
+                if (urlPayload) {
+                    if (urlPayload.heart) {
+                        setHeartMode(true);
+                    }
+                    if (urlPayload.caption && typeof urlPayload.caption === "string") {
+                        showToast(urlPayload.caption);
+                    }
+
+                    try {
+                        localStorage.setItem(STORAGE_GIFT_PAYLOAD_KEY, JSON.stringify(urlPayload));
+                    } catch (_) {}
+
+                    if (Array.isArray(urlPayload.photos)) {
+                        photos = urlPayload.photos.filter((item) => typeof item === "string" && item.trim().length > 0);
+                    }
+                    if (Array.isArray(urlPayload.phrases) && urlPayload.phrases.length > 0) {
+                        state3D.floatingTexts.forEach((ft, idx) => {
+                            ft.text = String(urlPayload.phrases[idx % urlPayload.phrases.length] || ft.text);
+                        });
                     }
                 }
-            } catch (err) {
-                console.error("Lỗi khi vẽ khung hình 3D:", err);
-            }
 
-            giftState.animId = requestAnimationFrame(renderFrame);
-        }
-
-        /**
-         * Bật hoặc tắt chế độ Trái Tim Hạt 3D
-         */
-        function setHeartMode(active) {
-            giftState.heartMode = Boolean(active);
-            const btn = document.getElementById("toggleHeart3DBtn");
-            if (btn) {
-                btn.textContent = giftState.heartMode ? "Quay Lại Không Gian" : "Trái Tim Hạt 3D";
-            }
-        }
-
-        /**
-         * Đăng ký sự kiện kéo xoay 3D, chạm 2 lần và thay đổi kích thước màn hình
-         */
-        function bindEvents() {
-            const canvas = document.getElementById("giftCanvas3D");
-            const toggleBtn = document.getElementById("toggleHeart3DBtn");
-
-            let dragging = false;
-            let lastX = 0;
-            let lastY = 0;
-
-            if (canvas) {
-                canvas.addEventListener("pointerdown", (e) => {
-                    dragging = true;
-                    lastX = e.clientX;
-                    lastY = e.clientY;
-
-                    const now = Date.now();
-                    if (now - giftState.lastTapTime < 320) {
-                        setHeartMode(!giftState.heartMode);
+                if (!photos.length) {
+                    try {
+                        const raw = localStorage.getItem(STORAGE_PHOTOS_KEY);
+                        const parsed = raw ? JSON.parse(raw) : [];
+                        if (Array.isArray(parsed)) {
+                            photos = parsed.filter((item) => typeof item === "string" && item.trim().length > 0);
+                        }
+                    } catch (err) {
+                        photos = [];
                     }
-                    giftState.lastTapTime = now;
-                });
+                }
 
-                window.addEventListener("pointermove", (e) => {
-                    if (!dragging) return;
-                    const dx = e.clientX - lastX;
-                    const dy = e.clientY - lastY;
-                    lastX = e.clientX;
-                    lastY = e.clientY;
-                    giftState.targetRotY += dx * 0.008;
-                    giftState.targetRotX = Math.max(-0.9, Math.min(0.9, giftState.targetRotX + dy * 0.006));
-                });
-
-                window.addEventListener("pointerup", () => {
-                    dragging = false;
+                state3D.photoDataUrls = photos;
+                state3D.photoImages = photos.map((src) => {
+                    const img = new Image();
+                    img.crossOrigin = "anonymous";
+                    img.src = src;
+                    return img;
                 });
             }
 
-            if (toggleBtn) {
-                toggleBtn.addEventListener("click", () => {
-                    setHeartMode(!giftState.heartMode);
+            /**
+             * Xây dựng danh sách thẻ ảnh 3D theo đúng số lượng ảnh đã chọn
+             */
+            function rebuildMemoryCards() {
+                const count = state3D.photoImages.length > 0 ? state3D.photoImages.length : FALLBACK_CARDS.length;
+                const cards = [];
+
+                for (let i = 0; i < count; i++) {
+                    const fallback = FALLBACK_CARDS[i % FALLBACK_CARDS.length];
+                    const angle = (i / count) * Math.PI * 2;
+                    const radius = count <= 4 ? 175 : Math.min(340, 165 + count * 18);
+                    const yOffset = ((i % 3) - 1) * 52;
+
+                    cards.push({
+                        index: i,
+                        title: state3D.photoImages.length > 0 ? `Kỷ niệm #${i + 1}` : fallback.title,
+                        sub: state3D.photoImages.length > 0 ? "Ảnh của chúng mình" : fallback.sub,
+                        colorA: fallback.colorA,
+                        colorB: fallback.colorB,
+                        baseAngle: angle,
+                        radius: radius,
+                        yOffset: yOffset,
+                        photoImg: state3D.photoImages[i] || null
+                    });
+                }
+
+                state3D.cards3D = cards;
+            }
+
+            /**
+             * Khởi tạo hạt trái tim 3D và các cụm chữ nền lơ lửng
+             */
+            function initSceneEntities() {
+                const particles = [];
+                const totalParticles = 420;
+                for (let i = 0; i < totalParticles; i++) {
+                    const t = (i / totalParticles) * Math.PI * 2;
+                    const hx = 16 * Math.pow(Math.sin(t), 3);
+                    const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+                    const layer = ((i % 9) - 4) * 14;
+                    const spread = 0.72 + ((i * 37) % 100) / 260;
+
+                    particles.push({
+                        hx: hx * 11 * spread,
+                        hy: hy * 11 * spread,
+                        hz: layer * spread,
+                        ox: ((i * 73) % 700) - 350,
+                        oy: ((i * 131) % 440) - 220,
+                        oz: ((i * 97) % 600) - 300,
+                        size: 2 + (i % 3),
+                        alpha: 0.45 + ((i * 19) % 50) / 100
+                    });
+                }
+                state3D.heartParticles = particles;
+
+                const texts = [];
+                const totalTexts = 28;
+                for (let i = 0; i < totalTexts; i++) {
+                    const angle = (i / totalTexts) * Math.PI * 2;
+                    const r = 240 + (i % 4) * 110;
+                    texts.push({
+                        text: AMBIENT_PHRASES[i % AMBIENT_PHRASES.length],
+                        x: Math.cos(angle) * r,
+                        y: ((i % 7) - 3) * 78,
+                        z: Math.sin(angle) * r,
+                        isScript: i % 3 === 1
+                    });
+                }
+                state3D.floatingTexts = texts;
+            }
+
+            function resizeCanvas() {
+                if (!canvas || !ctx) return;
+                state3D.width = window.innerWidth || 1280;
+                state3D.height = window.innerHeight || 720;
+                state3D.dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = Math.round(state3D.width * state3D.dpr);
+                canvas.height = Math.round(state3D.height * state3D.dpr);
+                ctx.setTransform(state3D.dpr, 0, 0, state3D.dpr, 0, 0);
+            }
+
+            function project3D(x, y, z, rx, ry) {
+                const cosY = Math.cos(ry);
+                const sinY = Math.sin(ry);
+                const x1 = x * cosY - z * sinY;
+                const z1 = x * sinY + z * cosY;
+
+                const cosX = Math.cos(rx);
+                const sinX = Math.sin(rx);
+                const y2 = y * cosX - z1 * sinX;
+                const z2 = y * sinX + z1 * cosX;
+
+                const fov = 760;
+                const distance = fov + z2 + 420;
+                if (distance <= 20) return null;
+
+                const scale = fov / distance;
+                return {
+                    sx: state3D.width / 2 + x1 * scale,
+                    sy: state3D.height / 2 + y2 * scale,
+                    scale: scale,
+                    depth: z2
+                };
+            }
+
+            function renderFrame() {
+                if (!ctx) return;
+                state3D.time += 0.016;
+
+                if (!state3D.dragging) {
+                    state3D.targetRotY += state3D.autoRotateSpeed;
+                }
+                state3D.rotX += (state3D.targetRotX - state3D.rotX) * 0.08;
+                state3D.rotY += (state3D.targetRotY - state3D.rotY) * 0.08;
+
+                // Nền tối ấm áp có quầng sáng hồng ở giữa
+                const bgGrad = ctx.createRadialGradient(
+                    state3D.width / 2,
+                    state3D.height / 2,
+                    40,
+                    state3D.width / 2,
+                    state3D.height / 2,
+                    Math.max(state3D.width, state3D.height) * 0.72
+                );
+                bgGrad.addColorStop(0, "#260b19");
+                bgGrad.addColorStop(0.55, "#120610");
+                bgGrad.addColorStop(1, "#09040a");
+                ctx.fillStyle = bgGrad;
+                ctx.fillRect(0, 0, state3D.width, state3D.height);
+
+                // Vẽ chữ nền 3D
+                state3D.floatingTexts.forEach((item) => {
+                    const p = project3D(item.x, item.y, item.z, state3D.rotX, state3D.rotY);
+                    if (!p || p.scale <= 0.15) return;
+                    const fontSize = Math.max(11, Math.round((item.isScript ? 19 : 15) * p.scale));
+                    ctx.save();
+                    ctx.globalAlpha = Math.min(0.68, Math.max(0.12, p.scale * 0.62));
+                    ctx.fillStyle = item.isScript ? "#fbcfe8" : "#fda4af";
+                    ctx.font = item.isScript
+                        ? `${fontSize}px 'Pacifico', cursive`
+                        : `500 ${fontSize}px 'Inter', sans-serif`;
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText(item.text, p.sx, p.sy);
+                    ctx.restore();
+                });
+
+                // Vẽ hạt trái tim 3D khi bật chế độ Trái Tim Hạt 3D
+                if (state3D.heartMode) {
+                    const beat = 1 + Math.sin(state3D.time * 3.4) * 0.045;
+                    state3D.heartParticles.forEach((pt, idx) => {
+                        const px = pt.hx * beat;
+                        const py = pt.hy * beat + Math.sin(state3D.time * 2 + idx) * 3;
+                        const pz = pt.hz * beat;
+                        const p = project3D(px, py, pz, state3D.rotX, state3D.rotY);
+                        if (!p || p.scale <= 0.1) return;
+
+                        ctx.save();
+                        ctx.globalAlpha = Math.min(0.95, pt.alpha * p.scale * 1.15);
+                        ctx.fillStyle = idx % 3 === 0 ? "#ff85a1" : "#ff2e63";
+                        ctx.beginPath();
+                        ctx.arc(p.sx, p.sy, Math.max(1.5, pt.size * p.scale), 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.restore();
+                    });
+                }
+
+                // Tính vị trí và sắp xếp các thẻ ảnh kỷ niệm từ xa tới gần (vẫn hiển thị cả khi bật Trái Tim Hạt 3D)
+                const projectedCards = [];
+                state3D.cards3D.forEach((card) => {
+                    const orbitRadius = state3D.heartMode ? card.radius * 1.38 + 55 : card.radius;
+                    const angle = card.baseAngle + state3D.time * 0.45;
+                    const wx = Math.cos(angle) * orbitRadius;
+                    const wy = card.yOffset + Math.sin(state3D.time * 1.6 + card.index) * 14;
+                    const wz = Math.sin(angle) * orbitRadius;
+
+                    const proj = project3D(wx, wy, wz, state3D.rotX, state3D.rotY);
+                    if (proj && proj.scale > 0.18) {
+                        projectedCards.push({ card, proj });
+                    }
+                });
+
+                projectedCards.sort((a, b) => b.proj.depth - a.proj.depth);
+
+                projectedCards.forEach(({ card, proj }) => {
+                    const cardW = 112 * proj.scale;
+                    const cardH = 148 * proj.scale;
+                    drawMemoryCardFace(ctx, card, proj.sx, proj.sy, cardW, cardH, proj.scale);
+                });
+
+                requestAnimationFrame(renderFrame);
+            }
+
+            function setHeartMode(enabled) {
+                state3D.heartMode = Boolean(enabled);
+                if (toggleHeartBtn) {
+                    toggleHeartBtn.className = state3D.heartMode
+                        ? "px-4 py-2 rounded-xl bg-pink-500 hover:bg-pink-400 text-white text-xs sm:text-sm font-semibold transition shadow-lg shadow-pink-500/40 whitespace-nowrap"
+                        : "px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-semibold transition shadow-lg shadow-rose-600/30 whitespace-nowrap";
+                }
+            }
+
+            function bindEvents() {
+                window.addEventListener("resize", resizeCanvas);
+
+                if (toggleHeartBtn) {
+                    toggleHeartBtn.addEventListener("click", () => {
+                        setHeartMode(!state3D.heartMode);
+                    });
+                }
+
+                if (!canvas) return;
+
+                canvas.addEventListener("pointerdown", (e) => {
+                    const now = Date.now();
+                    if (now - state3D.lastTapTime < 320) {
+                        setHeartMode(!state3D.heartMode);
+                        state3D.lastTapTime = 0;
+                        return;
+                    }
+                    state3D.lastTapTime = now;
+
+                    state3D.dragging = true;
+                    state3D.lastX = e.clientX;
+                    state3D.lastY = e.clientY;
+                    try {
+                        canvas.setPointerCapture(e.pointerId);
+                    } catch (_) {}
+                });
+
+                canvas.addEventListener("pointermove", (e) => {
+                    if (!state3D.dragging) return;
+                    const dx = e.clientX - state3D.lastX;
+                    const dy = e.clientY - state3D.lastY;
+                    state3D.lastX = e.clientX;
+                    state3D.lastY = e.clientY;
+
+                    state3D.targetRotY += dx * 0.008;
+                    state3D.targetRotX = Math.max(-0.95, Math.min(0.95, state3D.targetRotX + dy * 0.006));
+                });
+
+                const endDrag = (e) => {
+                    if (!state3D.dragging) return;
+                    state3D.dragging = false;
+                    if (e && typeof e.pointerId === "number") {
+                        try {
+                            canvas.releasePointerCapture(e.pointerId);
+                        } catch (_) {}
+                    }
+                };
+
+                canvas.addEventListener("pointerup", endDrag);
+                canvas.addEventListener("pointercancel", endDrag);
+
+                // Cập nhật lại ảnh nếu người dùng đổi ảnh ở tab qr.html và quay lại gift.html
+                window.addEventListener("storage", (e) => {
+                    if (e.key === STORAGE_PHOTOS_KEY || e.key === STORAGE_GIFT_PAYLOAD_KEY) {
+                        loadMemoryPhotos();
+                        rebuildMemoryCards();
+                        showToast(`Đã cập nhật ${state3D.photoImages.length} ảnh kỷ niệm`);
+                    }
                 });
             }
 
-            window.addEventListener("resize", () => {
+            try {
                 resizeCanvas();
-                initEntities();
-            });
-        }
-
-        window.addEventListener("DOMContentLoaded", () => {
-            resizeCanvas();
-            initEntities();
-            bindEvents();
-            renderFrame();
-        });
+                initSceneEntities();
+                loadMemoryPhotos();
+                rebuildMemoryCards();
+                bindEvents();
+                if (state3D.photoImages.length > 0) {
+                    showToast(`Đang hiển thị ${state3D.photoImages.length} ảnh kỷ niệm`);
+                }
+                requestAnimationFrame(renderFrame);
+            } catch (err) {
+                showToast("Không thể khởi tạo khung cảnh 3D");
+            }
+        })();
     </script>
 </body>
 </html>

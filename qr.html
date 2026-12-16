@@ -75,57 +75,42 @@
                         class="w-full rounded-2xl bg-black/50 border border-white/15 focus:border-roseGlow focus:ring-2 focus:ring-roseGlow/25 outline-none px-4 py-2.5 text-sm text-white transition" />
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <span class="block text-sm font-medium text-slate-200 mb-2">Màu sắc mã QR</span>
-                        <div class="grid grid-cols-3 gap-2">
-                            <button type="button" data-color="#e11d48"
-                                class="qr-color-btn px-3 py-2 rounded-xl text-xs font-medium border border-rose-400 bg-rose-500/20 text-white">
-                                Đỏ neon
-                            </button>
-                            <button type="button" data-color="#db2777"
-                                class="qr-color-btn px-3 py-2 rounded-xl text-xs font-medium border border-white/10 bg-black/40 text-slate-300">
-                                Hồng phấn
-                            </button>
-                            <button type="button" data-color="#111827"
-                                class="qr-color-btn px-3 py-2 rounded-xl text-xs font-medium border border-white/10 bg-black/40 text-slate-300">
-                                Đen nét
-                            </button>
-                        </div>
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <label for="memoryPhotoInput" class="text-sm font-medium text-slate-200">Thêm nhiều ảnh kỷ niệm</label>
+                        <button type="button" id="clearPhotoBtn"
+                            class="text-xs text-rose-300 hover:text-rose-200 underline underline-offset-4">
+                            Xóa hết ảnh
+                        </button>
                     </div>
-
-                    <div>
-                        <span class="block text-sm font-medium text-slate-200 mb-2">Màu nền & Khung trái tim</span>
-                        <div class="flex items-center gap-2">
-                            <button type="button" id="toggleThemeBtn"
-                                class="flex-1 px-3 py-2 rounded-xl text-xs font-medium border border-white/15 bg-black/40 hover:bg-white/10 text-slate-200 transition">
-                                Nền: Đen sâu
-                            </button>
-                            <button type="button" id="toggleHeartBtn"
-                                class="flex-1 px-3 py-2 rounded-xl text-xs font-medium border border-rose-400/50 bg-rose-500/20 text-pink-200 transition">
-                                Viền tim: Bật
-                            </button>
+                    <div class="space-y-2.5">
+                        <input id="memoryPhotoInput" type="file" accept="image/*" multiple
+                            class="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-medium file:bg-roseGlow/25 file:text-pink-200 hover:file:bg-roseGlow/35 cursor-pointer rounded-2xl bg-black/50 border border-white/15 p-1.5" />
+                        <div id="photoMiniPreview"
+                            class="flex items-center gap-2 min-h-[44px] rounded-2xl bg-black/40 border border-white/10 p-2 overflow-x-auto text-[11px] text-slate-400">
+                            <span>Chưa chọn ảnh nào</span>
                         </div>
                     </div>
                 </div>
             </section>
 
-            <!-- Khu vực xem trước & tải ảnh PNG -->
-            <section class="lg:col-span-5 rounded-3xl bg-white/[0.04] border border-white/10 p-5 sm:p-6 flex flex-col items-center">
-                <div class="w-full max-w-[340px] rounded-3xl p-4 flex flex-col items-center justify-center border border-white/10 shadow-2xl" id="previewCard">
-                    <canvas id="heartQrCanvas" class="w-full h-auto rounded-2xl block"></canvas>
+            <!-- Cột phải: Xem trước mã QR và nút tải / sao chép -->
+            <section class="lg:col-span-5 rounded-3xl bg-white/[0.04] border border-white/10 p-5 sm:p-6 flex flex-col items-center space-y-4">
+                <div id="previewCard" class="w-full max-w-[340px] rounded-3xl overflow-hidden border border-white/15 shadow-2xl bg-[#120714]">
+                    <canvas id="heartQrCanvas" class="w-full h-auto block"></canvas>
                 </div>
 
-                <div class="w-full max-w-[340px] mt-4 grid grid-cols-1 gap-2.5">
+                <p id="statusMessage" class="text-center text-xs min-h-[18px] text-emerald-300"></p>
+
+                <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <button type="button" id="downloadPngBtn"
-                        class="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-roseGlow to-pink-500 hover:opacity-95 text-white font-semibold text-sm shadow-lg shadow-roseGlow/30 transition">
+                        class="w-full py-2.5 px-4 rounded-2xl bg-roseGlow hover:bg-rose-500 text-white text-xs sm:text-sm font-semibold transition shadow-lg shadow-roseGlow/25">
                         Tải ảnh QR (PNG)
                     </button>
                     <button type="button" id="copyUrlBtn"
-                        class="w-full py-2.5 px-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-medium transition">
-                        Sao chép liên kết trang 3D
+                        class="w-full py-2.5 px-4 rounded-2xl bg-white/10 hover:bg-white/15 text-white text-xs sm:text-sm font-medium transition border border-white/10">
+                        Sao chép link 3D
                     </button>
-                    <p id="statusMessage" class="text-center text-xs text-emerald-300 min-h-[18px]"></p>
                 </div>
             </section>
         </div>
@@ -136,14 +121,87 @@
 
     <script>
         const DEFAULT_GIFT_URL = "https://nguyenbichhang67qn-boop.github.io/love-gift-3d/gift.html";
+        const STORAGE_PHOTOS_KEY = "love_gift_3d_memory_photos_v1";
 
         const state = {
             url: DEFAULT_GIFT_URL,
             caption: "Forever & Always • My Love",
             qrColor: "#e11d48",
             darkBg: true,
-            showHeart: true
+            showHeart: true,
+            photos: [],
+            photoImages: []
         };
+
+        /**
+         * Chuẩn hóa liên kết quà tặng 3D để luôn hợp lệ khi tạo mã QR
+         */
+        function normalizeGiftUrl(rawUrl) {
+            const trimmed = (rawUrl || "").trim();
+            if (!trimmed) {
+                return DEFAULT_GIFT_URL;
+            }
+            if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith("./") || trimmed.startsWith("/")) {
+                return trimmed;
+            }
+            return `https://${trimmed}`;
+        }
+
+        /**
+         * Tạo đường vẽ hình trái tim trên canvas theo tâm (cx, cy) và kích thước size
+         */
+        function drawHeartPath(ctx, cx, cy, size) {
+            ctx.beginPath();
+            ctx.moveTo(cx, cy + size * 0.25);
+            ctx.bezierCurveTo(cx, cy - size * 0.2, cx - size * 0.55, cy - size * 0.2, cx - size * 0.55, cy + size * 0.15);
+            ctx.bezierCurveTo(cx - size * 0.55, cy + size * 0.45, cx - size * 0.15, cy + size * 0.65, cx, cy + size * 0.85);
+            ctx.bezierCurveTo(cx + size * 0.15, cy + size * 0.65, cx + size * 0.55, cy + size * 0.45, cx + size * 0.55, cy + size * 0.15);
+            ctx.bezierCurveTo(cx + size * 0.55, cy - size * 0.2, cx, cy - size * 0.2, cx, cy + size * 0.25);
+            ctx.closePath();
+        }
+
+        /**
+         * Vẽ ma trận dự phòng khi thư viện QRCode.js chưa sẵn sàng hoặc gặp lỗi
+         */
+        function drawFallbackMatrix(ctx, text, x, y, size, color) {
+            const cells = 21;
+            const cellSize = size / cells;
+            let hash = 2166136261;
+            const input = text || DEFAULT_GIFT_URL;
+            for (let i = 0; i < input.length; i++) {
+                hash ^= input.charCodeAt(i);
+                hash = Math.imul(hash, 16777619);
+            }
+
+            ctx.fillStyle = color || "#e11d48";
+            for (let r = 0; r < cells; r++) {
+                for (let c = 0; c < cells; c++) {
+                    const isFinder =
+                        (r < 7 && c < 7) ||
+                        (r < 7 && c >= cells - 7) ||
+                        (r >= cells - 7 && c < 7);
+                    let filled = false;
+                    if (isFinder) {
+                        const lr = r < 7 ? r : r - (cells - 7);
+                        const lc = c < 7 ? c : c - (cells - 7);
+                        const onBorder = lr === 0 || lr === 6 || lc === 0 || lc === 6;
+                        const inCenter = lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4;
+                        filled = onBorder || inCenter;
+                    } else {
+                        const bit = ((hash >>> ((r * cells + c) % 24)) ^ (r * 13 + c * 7)) & 1;
+                        filled = bit === 1;
+                    }
+                    if (filled) {
+                        ctx.fillRect(
+                            Math.round(x + c * cellSize),
+                            Math.round(y + r * cellSize),
+                            Math.ceil(cellSize),
+                            Math.ceil(cellSize)
+                        );
+                    }
+                }
+            }
+        }
 
         /**
          * Hiển thị thông báo trạng thái cho người dùng
@@ -156,106 +214,28 @@
         }
 
         /**
-         * Chuẩn hóa liên kết để mã QR luôn mở thẳng tới gift.html
+         * Nạp trước các đối tượng HTMLImageElement để vẽ đồng bộ trên canvas mỗi khung render
          */
-        function normalizeGiftUrl(rawValue) {
+        function preloadPhotos(dataUrls) {
+            state.photoImages = [];
+            (dataUrls || []).forEach((src) => {
+                const img = new Image();
+                img.onload = () => {
+                    renderQrCode();
+                };
+                img.src = src;
+                state.photoImages.push(img);
+            });
+        }
+
+        /**
+         * Lưu danh sách ảnh kỷ niệm vào localStorage để trang gift.html đọc được
+         */
+        function persistPhotosToStorage(photos) {
             try {
-                const trimmed = (rawValue || "").trim();
-                if (!trimmed) return DEFAULT_GIFT_URL;
-                if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-                    const parsed = new URL(trimmed);
-                    const cleanPath = parsed.pathname.endsWith("/")
-                        ? `${parsed.pathname}gift.html`
-                        : parsed.pathname.endsWith(".html")
-                            ? parsed.pathname.replace(/\/[^/]+\.html$/i, "/gift.html")
-                            : `${parsed.pathname}/gift.html`;
-                    return `${parsed.origin}${cleanPath.replace(/\/{2,}/g, "/")}`;
-                }
-                return DEFAULT_GIFT_URL;
+                localStorage.setItem(STORAGE_PHOTOS_KEY, JSON.stringify(photos || []));
             } catch (err) {
-                return DEFAULT_GIFT_URL;
-            }
-        }
-
-        /**
-         * Vẽ hình trái tim trang trí ở giữa mã QR
-         */
-        function drawHeartPath(ctx, cx, cy, size) {
-            ctx.beginPath();
-            const topCurveHeight = size * 0.3;
-            ctx.moveTo(cx, cy + size * 0.35);
-            ctx.bezierCurveTo(
-                cx, cy + size * 0.1,
-                cx - size * 0.5, cy - topCurveHeight,
-                cx - size * 0.5, cy + size * 0.08
-            );
-            ctx.bezierCurveTo(
-                cx - size * 0.5, cy + size * 0.35,
-                cx - size * 0.15, cy + size * 0.55,
-                cx, cy + size * 0.72
-            );
-            ctx.bezierCurveTo(
-                cx + size * 0.15, cy + size * 0.55,
-                cx + size * 0.5, cy + size * 0.35,
-                cx + size * 0.5, cy + size * 0.08
-            );
-            ctx.bezierCurveTo(
-                cx + size * 0.5, cy - topCurveHeight,
-                cx, cy + size * 0.1,
-                cx, cy + size * 0.35
-            );
-            ctx.closePath();
-        }
-
-        /**
-         * Vẽ lưới QR dự phòng trực tiếp lên canvas khi chưa tải được thư viện QRCode.js
-         */
-        function drawFallbackMatrix(ctx, text, qrX, qrY, qrSize, colorDark) {
-            const grid = 25;
-            const cell = qrSize / grid;
-            let hash = 2166136261;
-            for (let i = 0; i < text.length; i++) {
-                hash ^= text.charCodeAt(i);
-                hash = Math.imul(hash, 16777619);
-            }
-
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(qrX, qrY, qrSize, qrSize);
-
-            const isFinder = (r, c) => {
-                const topLeft = r < 7 && c < 7;
-                const topRight = r < 7 && c >= grid - 7;
-                const bottomLeft = r >= grid - 7 && c < 7;
-                return topLeft || topRight || bottomLeft;
-            };
-
-            const drawFinderPattern = (startR, startC) => {
-                ctx.fillStyle = colorDark;
-                ctx.fillRect(qrX + startC * cell, qrY + startR * cell, 7 * cell, 7 * cell);
-                ctx.fillStyle = "#ffffff";
-                ctx.fillRect(qrX + (startC + 1) * cell, qrY + (startR + 1) * cell, 5 * cell, 5 * cell);
-                ctx.fillStyle = colorDark;
-                ctx.fillRect(qrX + (startC + 2) * cell, qrY + (startR + 2) * cell, 3 * cell, 3 * cell);
-            };
-
-            drawFinderPattern(0, 0);
-            drawFinderPattern(0, grid - 7);
-            drawFinderPattern(grid - 7, 0);
-
-            ctx.fillStyle = colorDark;
-            for (let r = 0; r < grid; r++) {
-                for (let c = 0; c < grid; c++) {
-                    if (isFinder(r, c)) continue;
-                    const mix = (hash ^ (r * 73856093) ^ (c * 19349663) ^ (r * c * 83492791)) >>> 0;
-                    if (mix % 3 !== 0) {
-                        ctx.fillRect(
-                            qrX + c * cell + 0.5,
-                            qrY + r * cell + 0.5,
-                            Math.max(1, cell - 1),
-                            Math.max(1, cell - 1)
-                        );
-                    }
-                }
+                setStatus("Ảnh hơi nặng nên chỉ giữ tạm trên phiên hiện tại.", true);
             }
         }
 
@@ -301,6 +281,48 @@
                 ctx.restore();
             }
 
+            // Vẽ hàng ảnh kỷ niệm ở phía trên khung QR để không che mất mã QR
+            if (state.photoImages.length > 0) {
+                const badgeSize = 68;
+                const gap = 12;
+                const visibleImgs = state.photoImages.slice(0, 4);
+                const totalRowWidth = visibleImgs.length * badgeSize + (visibleImgs.length - 1) * gap;
+                const startX = Math.round((width - totalRowWidth) / 2);
+                const badgeY = 34;
+
+                visibleImgs.forEach((photoImg, idx) => {
+                    if (!photoImg.complete || photoImg.naturalWidth === 0) return;
+                    const bx = startX + idx * (badgeSize + gap);
+                    const cx = bx + badgeSize / 2;
+                    const cy = badgeY + badgeSize / 2;
+
+                    ctx.save();
+                    ctx.fillStyle = "#ff2e63";
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, badgeSize / 2 + 3, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, badgeSize / 2, 0, Math.PI * 2);
+                    ctx.clip();
+
+                    const aspect = photoImg.naturalWidth / photoImg.naturalHeight;
+                    let drawW = badgeSize;
+                    let drawH = badgeSize;
+                    let drawX = bx;
+                    let drawY = badgeY;
+                    if (aspect > 1) {
+                        drawW = badgeSize * aspect;
+                        drawX = bx - (drawW - badgeSize) / 2;
+                    } else if (aspect < 1) {
+                        drawH = badgeSize / aspect;
+                        drawY = badgeY - (drawH - badgeSize) / 2;
+                    }
+                    ctx.drawImage(photoImg, drawX, drawY, drawW, drawH);
+                    ctx.restore();
+                });
+            }
+
             holder.innerHTML = "";
             let qrSource = null;
             let usedFallback = false;
@@ -336,7 +358,7 @@
 
             const qrSize = 420;
             const qrX = Math.round((width - qrSize) / 2);
-            const qrY = 86;
+            const qrY = 122;
 
             ctx.save();
             ctx.fillStyle = "#ffffff";
@@ -363,23 +385,42 @@
                 const centerY = qrY + qrSize / 2;
                 ctx.fillStyle = "#ffffff";
                 ctx.beginPath();
-                ctx.arc(centerX, centerY, 34, 0, Math.PI * 2);
+                ctx.arc(centerX, centerY + 12, 34, 0, Math.PI * 2);
                 ctx.fill();
 
-                ctx.fillStyle = "#ff2e63";
-                drawHeartPath(ctx, centerX, centerY - 24, 48);
+                ctx.fillStyle = state.qrColor;
+                drawHeartPath(ctx, centerX, centerY - 12, 46);
                 ctx.fill();
+            }
+
+            ctx.fillStyle = state.darkBg ? "#fbcfe8" : "#881337";
+            ctx.font = "26px 'Pacifico', cursive";
+            ctx.textAlign = "center";
+            ctx.fillText(state.caption || "Forever & Always • My Love", width / 2, qrY + qrSize + 72);
+
+            if (state.photos.length > 0) {
+                ctx.fillStyle = state.darkBg ? "#fda4af" : "#be123c";
+                ctx.font = "600 16px 'Inter', sans-serif";
+                ctx.fillText(`Đã đính kèm ${state.photos.length} ảnh kỷ niệm`, width / 2, qrY + qrSize + 108);
             }
             ctx.restore();
+        }
 
-            if (state.caption) {
-                ctx.save();
-                ctx.fillStyle = state.darkBg ? "#fbcfe8" : "#be123c";
-                ctx.font = "600 28px 'Pacifico', cursive";
-                ctx.textAlign = "center";
-                ctx.fillText(state.caption, width / 2, qrY + qrSize + 92);
-                ctx.restore();
+        /**
+         * Cập nhật dải ảnh xem trước nhỏ khi người dùng chọn nhiều ảnh
+         */
+        function renderPhotoThumbnails() {
+            const photoMiniPreview = document.getElementById("photoMiniPreview");
+            if (!photoMiniPreview) return;
+
+            if (!state.photos.length) {
+                photoMiniPreview.innerHTML = "<span>Chưa chọn ảnh nào</span>";
+                return;
             }
+
+            photoMiniPreview.innerHTML = state.photos
+                .map((src, idx) => `<img src="${src}" alt="Ảnh kỷ niệm ${idx + 1}" class="w-10 h-10 rounded-xl object-cover border border-white/20 shrink-0" />`)
+                .join("");
         }
 
         /**
@@ -389,8 +430,9 @@
             const urlInput = document.getElementById("qrUrlInput");
             const resetBtn = document.getElementById("resetDefaultUrlBtn");
             const captionInput = document.getElementById("captionInput");
-            const toggleThemeBtn = document.getElementById("toggleThemeBtn");
-            const toggleHeartBtn = document.getElementById("toggleHeartBtn");
+            const photoInput = document.getElementById("memoryPhotoInput");
+            const clearPhotoBtn = document.getElementById("clearPhotoBtn");
+            const photoMiniPreview = document.getElementById("photoMiniPreview");
             const downloadBtn = document.getElementById("downloadPngBtn");
             const copyBtn = document.getElementById("copyUrlBtn");
             const openGiftBtn = document.getElementById("openGiftLinkBtn");
@@ -422,30 +464,45 @@
                 });
             }
 
-            document.querySelectorAll(".qr-color-btn").forEach((btn) => {
-                btn.addEventListener("click", () => {
-                    state.qrColor = btn.getAttribute("data-color") || "#e11d48";
-                    document.querySelectorAll(".qr-color-btn").forEach((item) => {
-                        item.className = "qr-color-btn px-3 py-2 rounded-xl text-xs font-medium border border-white/10 bg-black/40 text-slate-300";
-                    });
-                    btn.className = "qr-color-btn px-3 py-2 rounded-xl text-xs font-medium border border-rose-400 bg-rose-500/20 text-white";
-                    renderQrCode();
-                });
-            });
+            if (photoInput) {
+                photoInput.addEventListener("change", (e) => {
+                    const files = Array.from(e.target.files || []).filter((f) => f.type.startsWith("image/"));
+                    if (!files.length) {
+                        setStatus("Vui lòng chọn ít nhất một tệp hình ảnh hợp lệ.", true);
+                        return;
+                    }
 
-            if (toggleThemeBtn) {
-                toggleThemeBtn.addEventListener("click", () => {
-                    state.darkBg = !state.darkBg;
-                    toggleThemeBtn.textContent = state.darkBg ? "Nền: Đen sâu" : "Nền: Trắng";
-                    renderQrCode();
+                    Promise.all(
+                        files.map((file) => new Promise((resolve, reject) => {
+                            const reader = new FileReader();
+                            reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+                            reader.onerror = () => reject(new Error("Lỗi đọc ảnh"));
+                            reader.readAsDataURL(file);
+                        }))
+                    )
+                        .then((results) => {
+                            state.photos = results.filter(Boolean);
+                            preloadPhotos(state.photos);
+                            persistPhotosToStorage(state.photos);
+                            renderPhotoThumbnails();
+                            renderQrCode();
+                            setStatus(`Đã thêm ${state.photos.length} ảnh kỷ niệm vào khung QR!`);
+                        })
+                        .catch(() => {
+                            setStatus("Không thể đọc một hoặc nhiều ảnh đã chọn.", true);
+                        });
                 });
             }
 
-            if (toggleHeartBtn) {
-                toggleHeartBtn.addEventListener("click", () => {
-                    state.showHeart = !state.showHeart;
-                    toggleHeartBtn.textContent = state.showHeart ? "Viền tim: Bật" : "Viền tim: Tắt";
+            if (clearPhotoBtn) {
+                clearPhotoBtn.addEventListener("click", () => {
+                    state.photos = [];
+                    state.photoImages = [];
+                    persistPhotosToStorage([]);
+                    if (photoInput) photoInput.value = "";
+                    renderPhotoThumbnails();
                     renderQrCode();
+                    setStatus("Đã xóa toàn bộ ảnh kỷ niệm.");
                 });
             }
 
@@ -484,6 +541,16 @@
         }
 
         window.addEventListener("DOMContentLoaded", () => {
+            try {
+                const savedPhotos = JSON.parse(localStorage.getItem(STORAGE_PHOTOS_KEY) || "[]");
+                if (Array.isArray(savedPhotos) && savedPhotos.length > 0) {
+                    state.photos = savedPhotos;
+                    preloadPhotos(state.photos);
+                    renderPhotoThumbnails();
+                }
+            } catch (err) {
+                state.photos = [];
+            }
             bindEvents();
             renderQrCode();
         });
