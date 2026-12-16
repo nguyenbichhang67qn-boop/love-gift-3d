@@ -40,16 +40,15 @@
         <div class="text-center mb-8">
             <h1 class="text-2xl sm:text-4xl font-bold text-white mb-2">Tạo Mã QR Tình Yêu</h1>
             <p class="text-xs sm:text-sm text-pink-200/80 max-w-2xl mx-auto">
-                Chọn ảnh kỷ niệm để lưu trực tiếp vào mã QR. Khi người khác quét mã QR, họ sẽ thấy đúng ảnh bạn đã chọn trên trang 3D.
+                Chọn ảnh kỷ niệm để nén nhỏ và nhúng thẳng vào mã QR. Mã QR có giới hạn dung lượng nên nên chọn 1–3 ảnh để quét nhanh nhất.
             </p>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-            <!-- Cột cấu hình & chọn ảnh -->
             <div class="rounded-3xl bg-white/[0.04] border border-white/10 p-5 sm:p-6 backdrop-blur-md space-y-5">
                 <div>
                     <label class="block text-xs font-semibold text-pink-200 mb-2">
-                        Chọn ảnh kỷ niệm (khuyên dùng 1–4 ảnh để QR dễ quét)
+                        Chọn ảnh kỷ niệm (tự nén siêu gọn để vừa mã QR)
                     </label>
                     <input id="photoInput" type="file" accept="image/*" multiple
                         class="block w-full text-xs text-pink-100 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-rose-600 file:text-white hover:file:bg-rose-500 cursor-pointer bg-black/30 rounded-xl border border-white/10 p-1.5">
@@ -61,7 +60,6 @@
                     </div>
                 </div>
 
-                <!-- Xem trước danh sách ảnh đã nén -->
                 <div id="photoPreviewGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-2.5"></div>
 
                 <div>
@@ -112,7 +110,6 @@
                 <p id="qrCapacityWarning" class="text-[11px] text-amber-300 hidden"></p>
             </div>
 
-            <!-- Cột xem trước mã QR -->
             <div class="rounded-3xl bg-white/[0.04] border border-white/10 p-5 sm:p-6 backdrop-blur-md flex flex-col items-center text-center">
                 <div id="qrCardFrame" class="w-full max-w-[330px] rounded-3xl p-5 bg-[#190814] border border-pink-400/25 shadow-2xl">
                     <canvas id="qrCanvas" width="260" height="260" class="w-[240px] h-[240px] sm:w-[260px] sm:h-[260px] mx-auto rounded-2xl bg-white p-2"></canvas>
@@ -137,27 +134,13 @@
         </div>
     </div>
 
-    <!-- Thư viện tạo mã QR thuần JS -->
-    <script>
-        // Bộ tạo mã QR rút gọn hỗ trợ dữ liệu UTF-8 / dài vừa phải
-        function encodeBase64UrlUtf8(str) {
-            const bytes = new TextEncoder().encode(str);
-            let binary = "";
-            for (let i = 0; i < bytes.length; i++) {
-                binary += String.fromCharCode(bytes[i]);
-            }
-            return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-        }
-
-        // Tạo mã QR trực tiếp trên canvas bằng thuật toán QR chuẩn (version tự động đến mức phù hợp)
-        // Sử dụng thư viện qrcode qua CDN nếu tải được, có dự phòng vẽ lưới dữ liệu rõ nét
-    </script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
     <script>
         (function () {
             const STORAGE_PHOTOS_KEY = "love_gift_3d_memory_photos_v1";
             const STORAGE_GIFT_PAYLOAD_KEY = "love_gift_3d_payload_v1";
             const BASE_GIFT_URL = "https://nguyenbichhang67qn-boop.github.io/love-gift-3d/gift.html";
+            const MAX_QR_URL_LENGTH = 2600;
 
             const photoInput = document.getElementById("photoInput");
             const clearPhotosBtn = document.getElementById("clearPhotosBtn");
@@ -181,6 +164,7 @@
             let darkBg = true;
             let heartFrame = true;
             let currentShareUrl = BASE_GIFT_URL + "?from=qr&heart=1";
+            let qrLibTimeout = null;
 
             function encodePayloadBase64Url(obj) {
                 const json = JSON.stringify(obj);
@@ -192,29 +176,33 @@
                 return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
             }
 
+            function renderCanvasToDataUrl(img, maxSide, quality) {
+                let w = img.naturalWidth || img.width || 100;
+                let h = img.naturalHeight || img.height || 100;
+                if (w > maxSide || h > maxSide) {
+                    if (w >= h) {
+                        h = Math.max(1, Math.round((h * maxSide) / w));
+                        w = maxSide;
+                    } else {
+                        w = Math.max(1, Math.round((w * maxSide) / h));
+                        h = maxSide;
+                    }
+                }
+                const c = document.createElement("canvas");
+                c.width = w;
+                c.height = h;
+                const cctx = c.getContext("2d");
+                cctx.drawImage(img, 0, 0, w, h);
+                return c.toDataURL("image/jpeg", quality);
+            }
+
             function compressImageFile(file, maxSide, quality) {
                 return new Promise((resolve) => {
                     const reader = new FileReader();
                     reader.onload = (ev) => {
                         const img = new Image();
                         img.onload = () => {
-                            let w = img.naturalWidth || img.width;
-                            let h = img.naturalHeight || img.height;
-                            if (w > maxSide || h > maxSide) {
-                                if (w >= h) {
-                                    h = Math.round((h * maxSide) / w);
-                                    w = maxSide;
-                                } else {
-                                    w = Math.round((w * maxSide) / h);
-                                    h = maxSide;
-                                }
-                            }
-                            const c = document.createElement("canvas");
-                            c.width = Math.max(1, w);
-                            c.height = Math.max(1, h);
-                            const cctx = c.getContext("2d");
-                            cctx.drawImage(img, 0, 0, c.width, c.height);
-                            resolve(c.toDataURL("image/jpeg", quality));
+                            resolve(renderCanvasToDataUrl(img, maxSide, quality));
                         };
                         img.onerror = () => resolve(null);
                         img.src = ev.target.result;
@@ -224,17 +212,68 @@
                 });
             }
 
+            function fitPhotosWithinQrLimit(photos, caption) {
+                if (!photos.length) return [];
+                const tiers = [
+                    { maxSide: 96, quality: 0.35 },
+                    { maxSide: 72, quality: 0.28 },
+                    { maxSide: 56, quality: 0.22 },
+                    { maxSide: 44, quality: 0.18 }
+                ];
+
+                for (let t = 0; t < tiers.length; t++) {
+                    const { maxSide, quality } = tiers[t];
+                    const shrunk = photos.map((src) => {
+                        const img = new Image();
+                        img.src = src;
+                        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                            return renderCanvasToDataUrl(img, maxSide, quality);
+                        }
+                        return src;
+                    });
+                    const testUrl = `${BASE_GIFT_URL}?from=qr&heart=1#gift=${encodePayloadBase64Url({
+                        heart: true,
+                        photos: shrunk,
+                        caption: caption
+                    })}`;
+                    if (testUrl.length <= MAX_QR_URL_LENGTH) {
+                        return shrunk;
+                    }
+                }
+
+                // Nếu vẫn dài hơn giới hạn QR, tự cắt bớt số ảnh để giữ link quét được
+                const fallbackTier = tiers[tiers.length - 1];
+                const candidate = photos.map((src) => {
+                    const img = new Image();
+                    img.src = src;
+                    return img.naturalWidth > 0 && img.naturalHeight > 0
+                        ? renderCanvasToDataUrl(img, fallbackTier.maxSide, fallbackTier.quality)
+                        : src;
+                });
+
+                while (candidate.length > 1) {
+                    candidate.pop();
+                    const testUrl = `${BASE_GIFT_URL}?from=qr&heart=1#gift=${encodePayloadBase64Url({
+                        heart: true,
+                        photos: candidate,
+                        caption: caption
+                    })}`;
+                    if (testUrl.length <= MAX_QR_URL_LENGTH) break;
+                }
+                return candidate;
+            }
+
             function renderPhotoPreviews() {
                 photoPreviewGrid.innerHTML = "";
                 if (!compressedPhotos.length) {
                     photoSummaryText.textContent = "Chưa chọn ảnh nào";
                     return;
                 }
-                photoSummaryText.textContent = `Đã lưu ${compressedPhotos.length} ảnh vào QR`;
+                photoSummaryText.textContent = `Đang có ${compressedPhotos.length} ảnh`;
 
                 compressedPhotos.forEach((src, idx) => {
                     const wrap = document.createElement("div");
-                    wrap.className = "relative aspect-square rounded-xl overflow-hidden border border-white/15 bg-black/40 group";
+                    wrap.className = "relative aspect-square rounded-xl overflow-hidden border border-white/15 bg-black/40";
 
                     const img = document.createElement("img");
                     img.src = src;
@@ -275,18 +314,21 @@
                     ? "mt-3 text-sm text-pink-200"
                     : "mt-3 text-sm text-rose-700";
 
+                const captionText = toastCaption || (compressedPhotos.length > 0 ? `Đang hiển thị ${compressedPhotos.length} ảnh kỷ niệm` : "");
+                const qrSafePhotos = compressedPhotos.length > 0 ? fitPhotosWithinQrLimit(compressedPhotos, captionText) : [];
+
                 const payload = {
                     heart: true,
-                    photos: compressedPhotos,
-                    caption: toastCaption || (compressedPhotos.length > 0 ? `Đang hiển thị ${compressedPhotos.length} ảnh kỷ niệm` : "")
+                    photos: qrSafePhotos,
+                    caption: captionText
                 };
 
                 try {
-                    localStorage.setItem(STORAGE_PHOTOS_KEY, JSON.stringify(compressedPhotos));
+                    localStorage.setItem(STORAGE_PHOTOS_KEY, JSON.stringify(qrSafePhotos));
                     localStorage.setItem(STORAGE_GIFT_PAYLOAD_KEY, JSON.stringify(payload));
                 } catch (_) {}
 
-                const encoded = compressedPhotos.length > 0 ? encodePayloadBase64Url(payload) : "";
+                const encoded = qrSafePhotos.length > 0 ? encodePayloadBase64Url(payload) : "";
                 currentShareUrl = encoded
                     ? `${BASE_GIFT_URL}?from=qr&heart=1#gift=${encoded}`
                     : `${BASE_GIFT_URL}?from=qr&heart=1`;
@@ -294,10 +336,13 @@
                 openGiftLinkBtn.href = currentShareUrl;
                 qrLinkPreview.textContent = currentShareUrl;
 
-                // Cảnh báo nếu chuỗi dữ liệu quá dài so với sức chứa chuẩn của QR
-                if (currentShareUrl.length > 2600) {
+                if (compressedPhotos.length > qrSafePhotos.length) {
                     qrCapacityWarning.textContent =
-                        `Dữ liệu ảnh đang hơi dài (${currentShareUrl.length} ký tự) — nên bớt ảnh hoặc chọn ít ảnh hơn để camera quét QR mượt nhất.`;
+                        `Mã QR chỉ chứa vừa ${qrSafePhotos.length}/${compressedPhotos.length} ảnh ở mức nén nhỏ — nếu muốn nhiều ảnh hoặc ảnh nét, hãy gửi thẳng link quà tặng.`;
+                    qrCapacityWarning.classList.remove("hidden");
+                } else if (currentShareUrl.length > 1800) {
+                    qrCapacityWarning.textContent =
+                        `Link QR dài ${currentShareUrl.length} ký tự — ảnh đã được nén nhỏ để camera quét được.`;
                     qrCapacityWarning.classList.remove("hidden");
                 } else {
                     qrCapacityWarning.classList.add("hidden");
@@ -312,13 +357,14 @@
                 ctx.fillRect(0, 0, qrCanvas.width, qrCanvas.height);
 
                 if (window.QRCode && typeof window.QRCode.toCanvas === "function") {
+                    clearTimeout(qrLibTimeout);
                     window.QRCode.toCanvas(
                         qrCanvas,
                         urlText,
                         {
                             width: 244,
                             margin: 1,
-                            errorCorrectionLevel: urlText.length > 1400 ? "L" : "M",
+                            errorCorrectionLevel: "L",
                             color: {
                                 dark: qrColor,
                                 light: "#ffffff"
@@ -326,14 +372,22 @@
                         },
                         (err) => {
                             if (err) {
-                                drawFallbackQrNotice(ctx, "Ảnh nhiều quá mức chứa của QR, hãy bớt ảnh");
+                                drawFallbackQrNotice(ctx, "Dữ liệu vượt sức chứa QR, hãy bớt ảnh");
                             } else if (heartFrame) {
-                                drawCenterHeartBadge(ctx, qrCanvas.width / 2, qrCanvas.height / 2, 14, qrColor);
+                                drawCenterHeartBadge(ctx, qrCanvas.width / 2, qrCanvas.height / 2, 13, qrColor);
                             }
                         }
                     );
                 } else {
                     drawFallbackQrNotice(ctx, "Đang tải bộ tạo QR...");
+                    clearTimeout(qrLibTimeout);
+                    qrLibTimeout = setTimeout(() => {
+                        if (window.QRCode && typeof window.QRCode.toCanvas === "function") {
+                            drawQrOnCanvas(urlText);
+                        } else {
+                            drawFallbackQrNotice(ctx, "Không tải được thư viện QR (kiểm tra mạng)");
+                        }
+                    }, 3500);
                 }
             }
 
@@ -368,11 +422,7 @@
                 const files = Array.from(e.target.files || []);
                 if (!files.length) return;
 
-                // Tự điều chỉnh kích thước theo số lượng ảnh để dễ nhét vào QR
-                const maxSide = files.length >= 4 ? 140 : files.length === 3 ? 170 : 210;
-                const quality = files.length >= 4 ? 0.45 : 0.55;
-
-                const results = await Promise.all(files.map((f) => compressImageFile(f, maxSide, quality)));
+                const results = await Promise.all(files.map((f) => compressImageFile(f, 96, 0.35)));
                 const valid = results.filter(Boolean);
                 compressedPhotos = compressedPhotos.concat(valid);
                 photoInput.value = "";
@@ -429,7 +479,6 @@
                 } catch (_) {}
             });
 
-            // Khôi phục ảnh cũ nếu đã lưu trước đó
             try {
                 const saved = JSON.parse(localStorage.getItem(STORAGE_PHOTOS_KEY) || "[]");
                 if (Array.isArray(saved) && saved.length) {
