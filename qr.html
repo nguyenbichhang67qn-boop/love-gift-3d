@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tạo Mã QR Trái Tim</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Pacifico&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ["Inter", "sans-serif"],
+                        script: ["Pacifico", "cursive"]
+                    },
+                    colors: {
+                        darkVoid: "#09040a",
+                        roseGlow: "#ff2e63",
+                        pinkSoft: "#ff85a1"
+                    }
+                }
+            }
+        };
+    </script>
+</head>
+<body class="bg-darkVoid text-slate-100 min-h-screen antialiased selection:bg-roseGlow selection:text-white">
+    <!-- Thanh đầu trang dẫn sang gift.html -->
+    <header class="sticky top-0 z-30 backdrop-blur-md bg-black/50 border-b border-white/10">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-xl bg-roseGlow/20 border border-roseGlow/40 flex items-center justify-center text-roseGlow font-bold">♥</span>
+                <span class="font-semibold tracking-tight text-sm sm:text-base">Heart QR Generator</span>
+            </div>
+            <a id="openGiftLinkBtn" href="./gift.html"
+                class="px-3.5 py-2 rounded-xl bg-roseGlow hover:bg-rose-500 text-white text-xs sm:text-sm font-medium transition shadow-lg shadow-roseGlow/25">
+                Mở Trang 3D (gift.html)
+            </a>
+        </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 py-6 sm:py-10">
+        <div class="text-center mb-8">
+            <p class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-roseGlow/15 border border-roseGlow/30 text-pink-200 text-xs mb-3">
+                <span>♥</span> File riêng biệt: qr.html → mở thẳng gift.html
+            </p>
+            <h1 class="text-2xl sm:text-4xl font-bold tracking-tight text-white">Tạo Mã QR Dẫn Thẳng Trang 3D</h1>
+            <p class="text-slate-400 text-sm mt-2 max-w-xl mx-auto">
+                Mã QR được tạo sẽ chứa liên kết tới <code class="text-pink-200">gift.html</code> để khi người yêu quét trên điện thoại sẽ mở thẳng trang quà tặng 3D.
+            </p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <!-- Khu vực tùy chỉnh thông tin QR -->
+            <section class="lg:col-span-7 rounded-3xl bg-white/[0.04] border border-white/10 p-5 sm:p-6 space-y-5">
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <label for="qrUrlInput" class="text-sm font-medium text-slate-200">Liên kết trang quà tặng 3D</label>
+                        <button type="button" id="resetDefaultUrlBtn"
+                            class="text-xs text-pink-300 hover:text-pink-200 underline underline-offset-4">
+                            Dùng link GitHub Pages 3D
+                        </button>
+                    </div>
+                    <input id="qrUrlInput" type="text"
+                        value="https://nguyenbichhang67qn-boop.github.io/valentine-gift-3d/gift.html"
+                        class="w-full rounded-2xl bg-black/50 border border-white/15 focus:border-roseGlow focus:ring-2 focus:ring-roseGlow/25 outline-none px-4 py-3 text-sm text-white transition" />
+                    <p id="qrEncodedUrlText" class="mt-1.5 text-xs text-amber-300/90 break-all"></p>
+                    <p id="qrErrorBanner" class="mt-2 text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-xl px-3 py-2 hidden"></p>
+                </div>
+
+                <div>
+                    <label for="captionInput" class="block text-sm font-medium text-slate-200 mb-2">Dòng chữ nhỏ dưới mã QR</label>
+                    <input id="captionInput" type="text" value="Forever & Always • My Love"
+                        class="w-full rounded-2xl bg-black/50 border border-white/15 focus:border-roseGlow focus:ring-2 focus:ring-roseGlow/25 outline-none px-4 py-2.5 text-sm text-white transition" />
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <span class="block text-sm font-medium text-slate-200 mb-2">Màu mã QR</span>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" data-color="#e11d48"
+                                class="qr-color-btn px-3 py-2 rounded-xl text-xs font-medium border border-rose-400 bg-rose-500/20 text-white">
+                                Đỏ neon
+                            </button>
+                            <button type="button" data-color="#db2777"
+                                class="qr-color-btn px-3 py-2 rounded-xl text-xs font-medium border border-white/10 bg-black/40 text-slate-300">
+                                Hồng đậm
+                            </button>
+                            <button type="button" data-color="#111827"
+                                class="qr-color-btn px-3 py-2 rounded-xl text-xs font-medium border border-white/10 bg-black/40 text-slate-300">
+                                Đen nét
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <span class="block text-sm font-medium text-slate-200 mb-2">Nền & Khung trái tim</span>
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="toggleThemeBtn"
+                                class="flex-1 px-3 py-2 rounded-xl text-xs font-medium border border-white/15 bg-black/40 hover:bg-white/10 text-slate-200 transition">
+                                Nền: Đen sâu
+                            </button>
+                            <button type="button" id="toggleHeartBtn"
+                                class="flex-1 px-3 py-2 rounded-xl text-xs font-medium border border-rose-400/50 bg-rose-500/20 text-pink-200 transition">
+                                Viền tim: Bật
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Khu vực xem trước & tải ảnh PNG -->
+            <section class="lg:col-span-5 rounded-3xl bg-white/[0.04] border border-white/10 p-5 sm:p-6 flex flex-col items-center">
+                <div class="w-full max-w-[340px] rounded-3xl p-4 flex flex-col items-center justify-center border border-white/10 shadow-2xl" id="previewCard">
+                    <canvas id="heartQrCanvas" class="w-full h-auto rounded-2xl block"></canvas>
+                </div>
+
+                <div class="w-full max-w-[340px] mt-4 grid grid-cols-1 gap-2.5">
+                    <button type="button" id="downloadPngBtn"
+                        class="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-roseGlow to-pink-500 hover:opacity-95 text-white font-semibold text-sm shadow-lg shadow-roseGlow/30 transition">
+                        Tải ảnh QR (PNG)
+                    </button>
+                    <button type="button" id="copyUrlBtn"
+                        class="w-full py-2.5 px-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-medium transition">
+                        Sao chép liên kết trang 3D
+                    </button>
+                    <p id="statusMessage" class="text-center text-xs text-emerald-300 min-h-[18px]"></p>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Vùng chứa ẩn phục vụ thư viện QRCode.js -->
+    <div id="hiddenQrHolder" class="hidden"></div>
+
+    <script>
+        const DEFAULT_GIFT_URL = "https://nguyenbichhang67qn-boop.github.io/valentine-gift-3d/gift.html";
+
+        const state = {
+            url: DEFAULT_GIFT_URL,
+            caption: "Forever & Always • My Love",
+            qrColor: "#e11d48",
+            darkBg: true,
+            showHeart: true
+        };
+
+        /**
+         * Hiển thị dòng trạng thái bên dưới nút thao tác
+         */
+        function setStatus(msg, isError = false) {
+            const el = document.getElementById("statusMessage");
+            if (!el) return;
+            el.textContent = msg || "";
+            el.className = `text-center text-xs min-h-[18px] ${isError ? "text-rose-300" : "text-emerald-300"}`;
+        }
+
+        /**
+         * Chuẩn hóa đường dẫn để mã QR luôn trỏ thẳng tới gift.html
+         */
+        function normalizeGiftUrl(rawValue) {
+            try {
+                const trimmed = (rawValue || "").trim();
+                if (!trimmed) return DEFAULT_GIFT_URL;
+                if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+                    const parsed = new URL(trimmed);
+                    const cleanPath = parsed.pathname.endsWith("/")
+                        ? `${parsed.pathname}gift.html`
+                        : parsed.pathname.endsWith(".html")
+                            ? parsed.pathname.replace(/\/[^/]+\.html$/i, "/gift.html")
+                            : `${parsed.pathname}/gift.html`;
+                    return `${parsed.origin}${cleanPath.replace(/\/{2,}/g, "/")}`;
+                }
+                return DEFAULT_GIFT_URL;
+            } catch (err) {
+                return DEFAULT_GIFT_URL;
+            }
+        }
+
+        /**
+         * Vẽ hình trái tim ở tâm mã QR
+         */
+        function drawHeartPath(ctx, cx, cy, size) {
+            ctx.beginPath();
+            const topCurveHeight = size * 0.3;
+            ctx.moveTo(cx, cy + size * 0.35);
+            ctx.bezierCurveTo(
+                cx, cy + size * 0.1,
+                cx - size * 0.5, cy - topCurveHeight,
+                cx - size * 0.5, cy + size * 0.08
+            );
+            ctx.bezierCurveTo(
+                cx - size * 0.5, cy + size * 0.35,
+                cx - size * 0.15, cy + size * 0.55,
+                cx, cy + size * 0.72
+            );
+            ctx.bezierCurveTo(
+                cx + size * 0.15, cy + size * 0.55,
+                cx + size * 0.5, cy + size * 0.35,
+                cx + size * 0.5, cy + size * 0.08
+            );
+            ctx.bezierCurveTo(
+                cx + size * 0.5, cy - topCurveHeight,
+                cx, cy + size * 0.1,
+                cx, cy + size * 0.35
+            );
+            ctx.closePath();
+        }
+
+        /**
+         * Tạo mã QR và vẽ lên canvas
+         */
+        function renderQrCode() {
+            const canvas = document.getElementById("heartQrCanvas");
+            const holder = document.getElementById("hiddenQrHolder");
+            const encodedTextEl = document.getElementById("qrEncodedUrlText");
+            const errorBanner = document.getElementById("qrErrorBanner");
+            const previewCard = document.getElementById("previewCard");
+
+            if (!canvas || !holder) return;
+
+            const finalUrl = normalizeGiftUrl(state.url);
+            if (encodedTextEl) {
+                encodedTextEl.textContent = `Link trong QR: ${finalUrl}`;
+            }
+
+            if (previewCard) {
+                previewCard.style.backgroundColor = state.darkBg ? "#120714" : "#ffffff";
+            }
+
+            const width = 640;
+            const height = 740;
+            canvas.width = width;
+            canvas.height = height;
+
+            const ctx = canvas.getContext("2d");
+            if (!ctx) return;
+
+            ctx.fillStyle = state.darkBg ? "#120714" : "#ffffff";
+            ctx.fillRect(0, 0, width, height);
+
+            if (state.showHeart) {
+                ctx.save();
+                ctx.strokeStyle = state.darkBg ? "rgba(255, 46, 99, 0.55)" : "rgba(225, 29, 72, 0.35)";
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.roundRect(24, 24, width - 48, height - 48, 42);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            holder.innerHTML = "";
+            let qrSource = null;
+
+            if (typeof window.QRCode === "function") {
+                try {
+                    new QRCode(holder, {
+                        text: finalUrl,
+                        width: 420,
+                        height: 420,
+                        colorDark: state.qrColor,
+                        colorLight: "#ffffff",
+                        correctLevel: QRCode.CorrectLevel.H
+                    });
+                    qrSource = holder.querySelector("canvas") || holder.querySelector("img");
+                    if (errorBanner) {
+                        errorBanner.classList.add("hidden");
+                    }
+                } catch (err) {
+                    if (errorBanner) {
+                        errorBanner.textContent = "Không thể sinh mã QR cho nội dung hiện tại.";
+                        errorBanner.classList.remove("hidden");
+                    }
+                }
+            } else if (errorBanner) {
+                errorBanner.textContent = "Chưa tải được thư viện QRCode.js. Hãy kiểm tra kết nối mạng.";
+                errorBanner.classList.remove("hidden");
+            }
+
+            const qrSize = 420;
+            const qrX = Math.round((width - qrSize) / 2);
+            const qrY = 86;
+
+            ctx.save();
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.roundRect(qrX - 18, qrY - 18, qrSize + 36, qrSize + 36, 28);
+            ctx.fill();
+
+            if (qrSource) {
+                if (qrSource.tagName === "IMG") {
+                    if (qrSource.complete) {
+                        ctx.drawImage(qrSource, qrX, qrY, qrSize, qrSize);
+                    } else {
+                        qrSource.onload = () => renderQrCode();
+                    }
+                } else {
+                    ctx.drawImage(qrSource, qrX, qrY, qrSize, qrSize);
+                }
+            }
+
+            if (state.showHeart) {
+                const centerX = qrX + qrSize / 2;
+                const centerY = qrY + qrSize / 2;
+                ctx.fillStyle = "#ffffff";
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, 34, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = "#ff2e63";
+                drawHeartPath(ctx, centerX, centerY - 24, 48);
+                ctx.fill();
+            }
+            ctx.restore();
+
+            if (state.caption) {
+                ctx.save();
+                ctx.fillStyle = state.darkBg ? "#fbcfe8" : "#be123c";
+                ctx.font = "600 28px 'Pacifico', cursive";
+                ctx.textAlign = "center";
+                ctx.fillText(state.caption, width / 2, qrY + qrSize + 92);
+                ctx.restore();
+            }
+        }
+
+        /**
+         * Gắn các sự kiện tương tác cho trang tạo QR
+         */
+        function bindEvents() {
+            const urlInput = document.getElementById("qrUrlInput");
+            const resetBtn = document.getElementById("resetDefaultUrlBtn");
+            const captionInput = document.getElementById("captionInput");
+            const toggleThemeBtn = document.getElementById("toggleThemeBtn");
+            const toggleHeartBtn = document.getElementById("toggleHeartBtn");
+            const downloadBtn = document.getElementById("downloadPngBtn");
+            const copyBtn = document.getElementById("copyUrlBtn");
+            const openGiftBtn = document.getElementById("openGiftLinkBtn");
+
+            if (urlInput) {
+                urlInput.addEventListener("input", (e) => {
+                    state.url = e.target.value;
+                    if (openGiftBtn) {
+                        openGiftBtn.setAttribute("href", normalizeGiftUrl(state.url));
+                    }
+                    renderQrCode();
+                });
+            }
+
+            if (resetBtn) {
+                resetBtn.addEventListener("click", () => {
+                    state.url = DEFAULT_GIFT_URL;
+                    if (urlInput) urlInput.value = DEFAULT_GIFT_URL;
+                    if (openGiftBtn) openGiftBtn.setAttribute("href", "./gift.html");
+                    renderQrCode();
+                    setStatus("Đã dùng link GitHub Pages 3D");
+                });
+            }
+
+            if (captionInput) {
+                captionInput.addEventListener("input", (e) => {
+                    state.caption = e.target.value;
+                    renderQrCode();
+                });
+            }
+
+            document.querySelectorAll(".qr-color-btn").forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    state.qrColor = btn.getAttribute("data-color") || "#e11d48";
+                    document.querySelectorAll(".qr-color-btn").forEach((item) => {
+                        item.className = "qr-color-btn px-3 py-2 rounded-xl text-xs font-medium border border-white/10 bg-black/40 text-slate-300";
+                    });
+                    btn.className = "qr-color-btn px-3 py-2 rounded-xl text-xs font-medium border border-rose-400 bg-rose-500/20 text-white";
+                    renderQrCode();
+                });
+            });
+
+            if (toggleThemeBtn) {
+                toggleThemeBtn.addEventListener("click", () => {
+                    state.darkBg = !state.darkBg;
+                    toggleThemeBtn.textContent = state.darkBg ? "Nền: Đen sâu" : "Nền: Trắng";
+                    renderQrCode();
+                });
+            }
+
+            if (toggleHeartBtn) {
+                toggleHeartBtn.addEventListener("click", () => {
+                    state.showHeart = !state.showHeart;
+                    toggleHeartBtn.textContent = state.showHeart ? "Viền tim: Bật" : "Viền tim: Tắt";
+                    renderQrCode();
+                });
+            }
+
+            if (downloadBtn) {
+                downloadBtn.addEventListener("click", () => {
+                    try {
+                        const canvas = document.getElementById("heartQrCanvas");
+                        if (!canvas) return;
+                        const link = document.createElement("a");
+                        link.download = "love-qr-3d.png";
+                        link.href = canvas.toDataURL("image/png");
+                        link.click();
+                        setStatus("Đã tải ảnh love-qr-3d.png!");
+                    } catch (err) {
+                        setStatus("Không thể tải ảnh PNG trên trình duyệt hiện tại.", true);
+                    }
+                });
+            }
+
+            if (copyBtn) {
+                copyBtn.addEventListener("click", () => {
+                    const targetUrl = normalizeGiftUrl(state.url);
+                    const helper = document.createElement("textarea");
+                    helper.value = targetUrl;
+                    document.body.appendChild(helper);
+                    helper.select();
+                    try {
+                        document.execCommand("copy");
+                        setStatus("Đã sao chép liên kết trang 3D!");
+                    } catch (err) {
+                        setStatus("Liên kết: " + targetUrl, true);
+                    }
+                    document.body.removeChild(helper);
+                });
+            }
+        }
+
+        window.addEventListener("DOMContentLoaded", () => {
+            bindEvents();
+            renderQrCode();
+        });
+    </script>
+</body>
+</html>
