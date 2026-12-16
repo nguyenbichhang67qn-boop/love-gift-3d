@@ -39,15 +39,12 @@
     </style>
 </head>
 <body class="bg-[#09040a] text-white">
-    <!-- Không gian Canvas 3D toàn màn hình -->
     <canvas id="gift3dCanvas"></canvas>
 
-    <!-- Nhãn hướng dẫn phía trên -->
     <div class="pointer-events-none fixed top-4 left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-full bg-black/55 border border-white/15 backdrop-blur-md text-[11px] sm:text-xs text-pink-100 whitespace-nowrap shadow-lg">
         Kéo để xoay 3D • Chạm 2 lần để bật/tắt Trái Tim Hạt
     </div>
 
-    <!-- Thông báo trạng thái nhỏ nếu có -->
     <div id="giftToast" class="pointer-events-none fixed top-14 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-full bg-rose-950/80 border border-rose-400/30 text-[11px] text-rose-100 hidden"></div>
 
     <script>
@@ -107,9 +104,6 @@
                 }, 2800);
             }
 
-            /**
-             * Tạo đường vẽ hình chữ nhật bo góc tương thích mọi trình duyệt
-             */
             function traceRoundedRect(context, x, y, w, h, r) {
                 const radius = Math.max(0, Math.min(r, w / 2, h / 2));
                 context.beginPath();
@@ -125,9 +119,6 @@
                 context.closePath();
             }
 
-            /**
-             * Vẽ biểu tượng trái tim nhỏ trên thẻ dự phòng
-             */
             function drawMiniHeart(context, cx, cy, size, fillStyle) {
                 context.save();
                 context.fillStyle = fillStyle || "#ffffff";
@@ -142,9 +133,6 @@
                 context.restore();
             }
 
-            /**
-             * Vẽ mặt trước của từng thẻ kỷ niệm 3D (ưu tiên ảnh kỷ niệm nếu đã chọn)
-             */
             function drawMemoryCardFace(context, card, sx, sy, w, h, scale) {
                 const left = sx - w / 2;
                 const top = sy - h / 2;
@@ -179,7 +167,6 @@
                     }
                     context.drawImage(img, dx, dy, dw, dh);
 
-                    // Lớp phủ tối nhẹ phía dưới để chữ chú thích luôn dễ đọc
                     const overlay = context.createLinearGradient(0, top + h * 0.45, 0, top + h);
                     overlay.addColorStop(0, "rgba(0, 0, 0, 0)");
                     overlay.addColorStop(1, "rgba(9, 4, 10, 0.78)");
@@ -212,9 +199,6 @@
                 context.restore();
             }
 
-            /**
-             * Đọc dữ liệu quà tặng từ URL (?gift=... hoặc #gift=...) hoặc localStorage khi quét QR
-             */
             function parseGiftPayloadFromUrl() {
                 try {
                     const searchParams = new URLSearchParams(window.location.search || "");
@@ -254,7 +238,6 @@
                             return parsed;
                         }
                     } catch (_) {
-                        // Thử giải mã base64 nếu chuỗi được mã hóa base64
                         const normalized = raw.replace(/-/g, "+").replace(/_/g, "/");
                         const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
                         const decoded = decodeURIComponent(escape(atob(padded)));
@@ -264,15 +247,12 @@
                             return parsedB64;
                         }
                     }
-                } catch (err) {
+                } catch (_) {
                     return null;
                 }
                 return null;
             }
 
-            /**
-             * Nạp danh sách ảnh kỷ niệm lưu từ trang qr.html hoặc URL QR vào các thẻ 3D
-             */
             function loadMemoryPhotos() {
                 let photos = [];
                 const urlPayload = parseGiftPayloadFromUrl();
@@ -306,7 +286,7 @@
                         if (Array.isArray(parsed)) {
                             photos = parsed.filter((item) => typeof item === "string" && item.trim().length > 0);
                         }
-                    } catch (err) {
+                    } catch (_) {
                         photos = [];
                     }
                 }
@@ -315,14 +295,12 @@
                 state3D.photoImages = photos.map((src) => {
                     const img = new Image();
                     img.crossOrigin = "anonymous";
+                    img.onload = () => {};
                     img.src = src;
                     return img;
                 });
             }
 
-            /**
-             * Xây dựng danh sách thẻ ảnh 3D theo đúng số lượng ảnh đã chọn
-             */
             function rebuildMemoryCards() {
                 const count = state3D.photoImages.length > 0 ? state3D.photoImages.length : FALLBACK_CARDS.length;
                 const cards = [];
@@ -349,9 +327,6 @@
                 state3D.cards3D = cards;
             }
 
-            /**
-             * Khởi tạo hạt trái tim 3D và các cụm chữ nền lơ lửng
-             */
             function initSceneEntities() {
                 const particles = [];
                 const totalParticles = 420;
@@ -435,7 +410,6 @@
                 state3D.rotX += (state3D.targetRotX - state3D.rotX) * 0.08;
                 state3D.rotY += (state3D.targetRotY - state3D.rotY) * 0.08;
 
-                // Nền tối ấm áp có quầng sáng hồng ở giữa
                 const bgGrad = ctx.createRadialGradient(
                     state3D.width / 2,
                     state3D.height / 2,
@@ -450,7 +424,6 @@
                 ctx.fillStyle = bgGrad;
                 ctx.fillRect(0, 0, state3D.width, state3D.height);
 
-                // Vẽ chữ nền 3D
                 state3D.floatingTexts.forEach((item) => {
                     const p = project3D(item.x, item.y, item.z, state3D.rotX, state3D.rotY);
                     if (!p || p.scale <= 0.15) return;
@@ -467,7 +440,6 @@
                     ctx.restore();
                 });
 
-                // Vẽ hạt trái tim 3D khi bật chế độ Trái Tim Hạt 3D
                 if (state3D.heartMode) {
                     const beat = 1 + Math.sin(state3D.time * 3.4) * 0.045;
                     state3D.heartParticles.forEach((pt, idx) => {
@@ -487,7 +459,6 @@
                     });
                 }
 
-                // Tính vị trí và sắp xếp các thẻ ảnh kỷ niệm từ xa tới gần (vẫn hiển thị cả khi bật Trái Tim Hạt 3D)
                 const projectedCards = [];
                 state3D.cards3D.forEach((card) => {
                     const orbitRadius = state3D.heartMode ? card.radius * 1.38 + 55 : card.radius;
@@ -563,7 +534,6 @@
                 canvas.addEventListener("pointerup", endDrag);
                 canvas.addEventListener("pointercancel", endDrag);
 
-                // Cập nhật lại ảnh nếu người dùng đổi ảnh ở tab qr.html và quay lại gift.html
                 window.addEventListener("storage", (e) => {
                     if (e.key === STORAGE_PHOTOS_KEY || e.key === STORAGE_GIFT_PAYLOAD_KEY) {
                         loadMemoryPhotos();
@@ -583,7 +553,7 @@
                     showToast(`Đang hiển thị ${state3D.photoImages.length} ảnh kỷ niệm`);
                 }
                 requestAnimationFrame(renderFrame);
-            } catch (err) {
+            } catch (_) {
                 showToast("Không thể khởi tạo khung cảnh 3D");
             }
         })();
