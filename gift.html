@@ -7,7 +7,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Pacifico&display=swap" rel="stylesheet">
     <style>
-        /* Khóa cuộn trang để thao tác kéo xoay 3D mượt trên điện thoại */
+        /* Khóa cuộn trang để thao tác kéo xoay 3D mượt mà trên cả điện thoại lẫn máy tính */
         html, body {
             margin: 0;
             padding: 0;
@@ -28,15 +28,15 @@
     </style>
 </head>
 <body class="text-slate-100 antialiased">
-    <!-- Canvas hiển thị toàn bộ không gian quà tặng 3D -->
+    <!-- Canvas hiển thị toàn bộ không gian 3D -->
     <canvas id="giftCanvas3D"></canvas>
 
-    <!-- Dòng hướng dẫn thao tác ở trên cùng -->
+    <!-- Dòng gợi ý thao tác phía trên -->
     <div class="pointer-events-none fixed top-4 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/10 text-[11px] sm:text-xs text-pink-200 whitespace-nowrap">
         Kéo để xoay 3D • Chạm 2 lần để bật/tắt Trái Tim Hạt
     </div>
 
-    <!-- Nút điều khiển nổi ở cuối màn hình -->
+    <!-- Cụm nút điều khiển nổi phía dưới -->
     <div class="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5 px-3 py-2 rounded-2xl bg-black/65 backdrop-blur-md border border-white/15 shadow-2xl">
         <button type="button" id="toggleHeart3DBtn"
             class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-medium transition shadow-lg shadow-rose-600/30 whitespace-nowrap">
@@ -59,7 +59,7 @@
             "Forever & Always"
         ];
 
-        // Danh sách các thẻ kỷ niệm 3D xoay quanh tâm
+        // Danh sách các thẻ kỷ niệm 3D xoay quanh không gian
         const MEMORY_CARDS = [
             { title: "With You", sub: "Ảnh kỷ niệm #1", colorA: "#fb7185", colorB: "#9f1239" },
             { title: "Sweet Memory", sub: "Ảnh kỷ niệm #2", colorA: "#f472b6", colorB: "#831843" },
@@ -67,7 +67,7 @@
             { title: "14/02", sub: "Ảnh kỷ niệm #4", colorA: "#fb923c", colorB: "#9a3412" }
         ];
 
-        // Trạng thái điều khiển góc nhìn 3D và hiệu ứng trái tim hạt
+        // Trạng thái góc quay 3D, chế độ trái tim hạt và hiệu ứng
         const giftState = {
             rotX: -0.06,
             rotY: 0,
@@ -83,7 +83,7 @@
         };
 
         /**
-         * Cập nhật kích thước canvas theo màn hình và tỷ lệ điểm ảnh (DPR)
+         * Đồng bộ kích thước canvas theo khung nhìn và mật độ điểm ảnh (DPR)
          */
         function resizeCanvas() {
             const canvas = document.getElementById("giftCanvas3D");
@@ -104,15 +104,15 @@
         }
 
         /**
-         * Khởi tạo mưa chữ, câu chữ 3D, thẻ kỷ niệm và các hạt tạo hình trái tim 3D
+         * Khởi tạo các thành phần mưa chữ, câu chữ 3D, thẻ kỷ niệm và hạt trái tim 3D
          */
         function initEntities() {
             const width = window.innerWidth;
             const height = window.innerHeight;
 
             giftState.rainDrops = Array.from({ length: 28 }, (_, i) => ({
-                x: ((i * 97) % Math.max(width, 320)),
-                y: ((i * 131) % Math.max(height, 480)),
+                x: (i * 97) % Math.max(width, 320),
+                y: (i * 131) % Math.max(height, 480),
                 speed: 0.7 + (i % 5) * 0.25,
                 text: PHRASES[i % PHRASES.length],
                 size: 12 + (i % 4) * 2,
@@ -165,7 +165,7 @@
         }
 
         /**
-         * Chiếu tọa độ 3D (x, y, z) sang tọa độ 2D trên màn hình
+         * Chiếu tọa độ 3D sang tọa độ 2D trên màn hình
          */
         function project3D(x, y, z, width, height) {
             const cosY = Math.cos(giftState.rotY);
@@ -192,7 +192,7 @@
         }
 
         /**
-         * Vẽ biểu tượng trái tim trên thẻ 3D
+         * Vẽ trái tim trên mặt thẻ kỷ niệm 3D
          */
         function drawCardHeart(ctx, cx, cy, size) {
             ctx.beginPath();
@@ -206,7 +206,7 @@
         }
 
         /**
-         * Vẽ từng khung hình hoạt ảnh 3D
+         * Vẽ khung hình hoạt ảnh 3D theo từng nhịp animation
          */
         function renderFrame() {
             const canvas = document.getElementById("giftCanvas3D");
@@ -232,7 +232,6 @@
                 giftState.rotX += (giftState.targetRotX - giftState.rotX) * 0.08;
                 giftState.rotY += (giftState.targetRotY - giftState.rotY) * 0.08;
 
-                // Lớp mưa chữ nền
                 ctx.save();
                 ctx.font = "500 13px 'Inter', sans-serif";
                 ctx.textAlign = "center";
@@ -259,7 +258,6 @@
                         renderables.push({ type: "card", zDepth: p.zDepth, p, card });
                     }
 
-                    // Sắp xếp từ xa đến gần để vật thể gần hơn đè đúng lên vật thể xa hơn
                     renderables.sort((a, b) => b.zDepth - a.zDepth);
 
                     for (const entry of renderables) {
@@ -337,7 +335,7 @@
         }
 
         /**
-         * Chuyển đổi giữa chế độ không gian chữ/thẻ 3D và chế độ Trái Tim Hạt 3D
+         * Bật hoặc tắt chế độ Trái Tim Hạt 3D
          */
         function setHeartMode(active) {
             giftState.heartMode = Boolean(active);
@@ -348,7 +346,7 @@
         }
 
         /**
-         * Gắn sự kiện kéo xoay 3D, chạm 2 lần và thay đổi kích thước cửa sổ
+         * Đăng ký sự kiện kéo xoay 3D, chạm 2 lần và thay đổi kích thước màn hình
          */
         function bindEvents() {
             const canvas = document.getElementById("giftCanvas3D");

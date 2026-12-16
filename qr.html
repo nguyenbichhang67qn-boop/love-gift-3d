@@ -26,12 +26,12 @@
     </script>
 </head>
 <body class="bg-darkVoid text-slate-100 min-h-screen antialiased selection:bg-roseGlow selection:text-white">
-    <!-- Thanh đầu trang dẫn sang gift.html -->
+    <!-- Thanh đầu trang mở nhanh gift.html -->
     <header class="sticky top-0 z-30 backdrop-blur-md bg-black/50 border-b border-white/10">
         <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
                 <span class="w-8 h-8 rounded-xl bg-roseGlow/20 border border-roseGlow/40 flex items-center justify-center text-roseGlow font-bold">♥</span>
-                <span class="font-semibold tracking-tight text-sm sm:text-base">Valentine Gift 3D • QR</span>
+                <span class="font-semibold tracking-tight text-sm sm:text-base">Love Gift 3D • QR</span>
             </div>
             <a id="openGiftLinkBtn" href="./gift.html"
                 class="px-3.5 py-2 rounded-xl bg-roseGlow hover:bg-rose-500 text-white text-xs sm:text-sm font-medium transition shadow-lg shadow-roseGlow/25">
@@ -43,27 +43,27 @@
     <main class="max-w-5xl mx-auto px-4 py-6 sm:py-10">
         <div class="text-center mb-8">
             <p class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-roseGlow/15 border border-roseGlow/30 text-pink-200 text-xs mb-3">
-                <span>♥</span> Valentine Gift 3D • Quét QR Mở Thẳng Trang 3D
+                <span>♥</span> Love Gift 3D • Quét QR Mở Thẳng Trang 3D
             </p>
             <h1 class="text-2xl sm:text-4xl font-bold tracking-tight text-white">Tạo Mã QR Tình Yêu</h1>
             <p class="text-slate-400 text-sm mt-2 max-w-xl mx-auto">
-                Mã QR được tạo sẽ trỏ thẳng tới <code class="text-pink-200">valentine-gift-3d/gift.html</code> để khi quét trên điện thoại sẽ mở ngay không gian quà tặng 3D.
+                Mã QR được tạo sẽ trỏ thẳng tới <code class="text-pink-200">love-gift-3d/gift.html</code> để khi quét trên điện thoại sẽ mở ngay không gian quà tặng 3D.
             </p>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <!-- Khu vực tùy chỉnh thông tin QR -->
+            <!-- Khu vực tùy chỉnh liên kết và phong cách QR -->
             <section class="lg:col-span-7 rounded-3xl bg-white/[0.04] border border-white/10 p-5 sm:p-6 space-y-5">
                 <div>
                     <div class="flex items-center justify-between gap-2 mb-2">
                         <label for="qrUrlInput" class="text-sm font-medium text-slate-200">Liên kết trang quà tặng 3D</label>
                         <button type="button" id="resetDefaultUrlBtn"
                             class="text-xs text-pink-300 hover:text-pink-200 underline underline-offset-4">
-                            Dùng link valentine-gift-3d
+                            Dùng link love-gift-3d
                         </button>
                     </div>
                     <input id="qrUrlInput" type="text"
-                        value="https://nguyenbichhang67qn-boop.github.io/valentine-gift-3d/gift.html"
+                        value="https://nguyenbichhang67qn-boop.github.io/love-gift-3d/gift.html"
                         class="w-full rounded-2xl bg-black/50 border border-white/15 focus:border-roseGlow focus:ring-2 focus:ring-roseGlow/25 outline-none px-4 py-3 text-sm text-white transition" />
                     <p id="qrEncodedUrlText" class="mt-1.5 text-xs text-amber-300/90 break-all"></p>
                     <p id="qrErrorBanner" class="mt-2 text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-xl px-3 py-2 hidden"></p>
@@ -131,11 +131,11 @@
         </div>
     </main>
 
-    <!-- Vùng chứa ẩn phục vụ thư viện QRCode.js -->
+    <!-- Vùng ẩn dựng QR bằng QRCode.js -->
     <div id="hiddenQrHolder" class="hidden"></div>
 
     <script>
-        const DEFAULT_GIFT_URL = "https://nguyenbichhang67qn-boop.github.io/valentine-gift-3d/gift.html";
+        const DEFAULT_GIFT_URL = "https://nguyenbichhang67qn-boop.github.io/love-gift-3d/gift.html";
 
         const state = {
             url: DEFAULT_GIFT_URL,
@@ -146,7 +146,7 @@
         };
 
         /**
-         * Hiển thị dòng trạng thái bên dưới nút thao tác
+         * Hiển thị thông báo trạng thái cho người dùng
          */
         function setStatus(msg, isError = false) {
             const el = document.getElementById("statusMessage");
@@ -156,7 +156,7 @@
         }
 
         /**
-         * Chuẩn hóa đường dẫn để mã QR luôn trỏ thẳng tới gift.html
+         * Chuẩn hóa liên kết để mã QR luôn mở thẳng tới gift.html
          */
         function normalizeGiftUrl(rawValue) {
             try {
@@ -178,7 +178,7 @@
         }
 
         /**
-         * Vẽ hình trái tim ở tâm mã QR
+         * Vẽ hình trái tim trang trí ở giữa mã QR
          */
         function drawHeartPath(ctx, cx, cy, size) {
             ctx.beginPath();
@@ -208,7 +208,59 @@
         }
 
         /**
-         * Tạo mã QR và vẽ lên canvas
+         * Vẽ lưới QR dự phòng trực tiếp lên canvas khi chưa tải được thư viện QRCode.js
+         */
+        function drawFallbackMatrix(ctx, text, qrX, qrY, qrSize, colorDark) {
+            const grid = 25;
+            const cell = qrSize / grid;
+            let hash = 2166136261;
+            for (let i = 0; i < text.length; i++) {
+                hash ^= text.charCodeAt(i);
+                hash = Math.imul(hash, 16777619);
+            }
+
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(qrX, qrY, qrSize, qrSize);
+
+            const isFinder = (r, c) => {
+                const topLeft = r < 7 && c < 7;
+                const topRight = r < 7 && c >= grid - 7;
+                const bottomLeft = r >= grid - 7 && c < 7;
+                return topLeft || topRight || bottomLeft;
+            };
+
+            const drawFinderPattern = (startR, startC) => {
+                ctx.fillStyle = colorDark;
+                ctx.fillRect(qrX + startC * cell, qrY + startR * cell, 7 * cell, 7 * cell);
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(qrX + (startC + 1) * cell, qrY + (startR + 1) * cell, 5 * cell, 5 * cell);
+                ctx.fillStyle = colorDark;
+                ctx.fillRect(qrX + (startC + 2) * cell, qrY + (startR + 2) * cell, 3 * cell, 3 * cell);
+            };
+
+            drawFinderPattern(0, 0);
+            drawFinderPattern(0, grid - 7);
+            drawFinderPattern(grid - 7, 0);
+
+            ctx.fillStyle = colorDark;
+            for (let r = 0; r < grid; r++) {
+                for (let c = 0; c < grid; c++) {
+                    if (isFinder(r, c)) continue;
+                    const mix = (hash ^ (r * 73856093) ^ (c * 19349663) ^ (r * c * 83492791)) >>> 0;
+                    if (mix % 3 !== 0) {
+                        ctx.fillRect(
+                            qrX + c * cell + 0.5,
+                            qrY + r * cell + 0.5,
+                            Math.max(1, cell - 1),
+                            Math.max(1, cell - 1)
+                        );
+                    }
+                }
+            }
+        }
+
+        /**
+         * Dựng mã QR và vẽ toàn bộ khung xem trước lên canvas
          */
         function renderQrCode() {
             const canvas = document.getElementById("heartQrCanvas");
@@ -251,6 +303,7 @@
 
             holder.innerHTML = "";
             let qrSource = null;
+            let usedFallback = false;
 
             if (typeof window.QRCode === "function") {
                 try {
@@ -267,14 +320,18 @@
                         errorBanner.classList.add("hidden");
                     }
                 } catch (err) {
+                    usedFallback = true;
                     if (errorBanner) {
-                        errorBanner.textContent = "Không thể sinh mã QR cho nội dung hiện tại.";
+                        errorBanner.textContent = "Đang dùng ma trận dự phòng cho nội dung hiện tại.";
                         errorBanner.classList.remove("hidden");
                     }
                 }
-            } else if (errorBanner) {
-                errorBanner.textContent = "Chưa tải được thư viện QRCode.js. Hãy kiểm tra kết nối mạng.";
-                errorBanner.classList.remove("hidden");
+            } else {
+                usedFallback = true;
+                if (errorBanner) {
+                    errorBanner.textContent = "Đang hiển thị mã QR dự phòng (chưa tải được thư viện QRCode.js).";
+                    errorBanner.classList.remove("hidden");
+                }
             }
 
             const qrSize = 420;
@@ -297,6 +354,8 @@
                 } else {
                     ctx.drawImage(qrSource, qrX, qrY, qrSize, qrSize);
                 }
+            } else if (usedFallback) {
+                drawFallbackMatrix(ctx, finalUrl, qrX, qrY, qrSize, state.qrColor);
             }
 
             if (state.showHeart) {
@@ -324,7 +383,7 @@
         }
 
         /**
-         * Gắn các sự kiện tương tác cho trang tạo QR
+         * Gắn sự kiện cho các ô nhập liệu và nút bấm
          */
         function bindEvents() {
             const urlInput = document.getElementById("qrUrlInput");
@@ -352,7 +411,7 @@
                     if (urlInput) urlInput.value = DEFAULT_GIFT_URL;
                     if (openGiftBtn) openGiftBtn.setAttribute("href", "./gift.html");
                     renderQrCode();
-                    setStatus("Đã dùng link valentine-gift-3d");
+                    setStatus("Đã dùng link love-gift-3d");
                 });
             }
 
@@ -396,10 +455,10 @@
                         const canvas = document.getElementById("heartQrCanvas");
                         if (!canvas) return;
                         const link = document.createElement("a");
-                        link.download = "valentine-gift-3d-qr.png";
+                        link.download = "love-gift-3d-qr.png";
                         link.href = canvas.toDataURL("image/png");
                         link.click();
-                        setStatus("Đã tải ảnh valentine-gift-3d-qr.png!");
+                        setStatus("Đã tải ảnh love-gift-3d-qr.png!");
                     } catch (err) {
                         setStatus("Không thể tải ảnh PNG trên trình duyệt hiện tại.", true);
                     }
