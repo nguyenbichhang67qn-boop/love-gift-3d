@@ -134,10 +134,9 @@
         </div>
     </div>
 
-    <!-- Bộ tạo mã QR chuẩn (chế độ Byte, mức sửa lỗi L, hỗ trợ tối đa ~2953 byte / version 40) nhúng trực tiếp không cần mạng -->
+    <!-- Bộ tạo mã QR chuẩn (chế độ Byte, mức sửa lỗi L, hỗ trợ tối đa ~1588 byte / version 25) nhúng trực tiếp không cần mạng -->
     <script>
         const OfflineQR = (function () {
-            // Bảng số mũ và log trên trường Galois GF(256) với đa thức nguyên thủy 0x11d
             const EXP = new Uint8Array(512);
             const LOG = new Uint8Array(256);
             (function initGF() {
@@ -186,7 +185,6 @@
                 return rem;
             }
 
-            // Cấu hình [totalCodewords, ecCodewordsPerBlock, numBlocksGroup1, numBlocksGroup2] cho mức L (versions 1..25)
             const L_SPECS = [
                 null,
                 [26, 7, 1, 0],
@@ -275,7 +273,7 @@
                     }
                 }
 
-                pushBits(0b0100, 4); // Byte mode
+                pushBits(0b0100, 4);
                 pushBits(bytes.length, countBits);
                 for (let i = 0; i < bytes.length; i++) {
                     pushBits(bytes[i], 8);
@@ -358,14 +356,12 @@
                 placeFinder(0, size - 7);
                 placeFinder(size - 7, 0);
 
-                // Timing patterns
                 for (let i = 8; i < size - 8; i++) {
                     const v = i % 2 === 0 ? 1 : 0;
                     setMod(6, i, v, true);
                     setMod(i, 6, v, true);
                 }
 
-                // Alignment patterns
                 const centers = ALIGN_CENTERS[version] || [];
                 for (let i = 0; i < centers.length; i++) {
                     for (let j = 0; j < centers.length; j++) {
@@ -382,10 +378,8 @@
                     }
                 }
 
-                // Dark module
                 setMod(size - 8, 8, 1, true);
 
-                // Reserve format info areas
                 for (let i = 0; i < 9; i++) {
                     if (i < size) {
                         reserved[8][i] = true;
@@ -397,7 +391,6 @@
                     reserved[size - 1 - i][8] = true;
                 }
 
-                // Reserve version info areas for version >= 7
                 if (version >= 7) {
                     for (let i = 0; i < 6; i++) {
                         for (let j = 0; j < 3; j++) {
@@ -407,7 +400,6 @@
                     }
                 }
 
-                // Place data bits
                 const bitStream = [];
                 for (let i = 0; i < codewords.length; i++) {
                     for (let b = 7; b >= 0; b--) {
@@ -443,7 +435,6 @@
                     dir = -dir;
                 }
 
-                // Format string (EC L = 01, maskPattern = 0..7)
                 const formatData = (0b01 << 3) | maskPattern;
                 let rem = formatData << 10;
                 const genFmt = 0x537;
@@ -468,7 +459,6 @@
                     grid[r2][c2] = b;
                 }
 
-                // Version info for version >= 7
                 if (version >= 7) {
                     let vRem = version << 12;
                     const genVer = 0x1f25;
@@ -575,7 +565,7 @@
             const STORAGE_PHOTOS_KEY = "love_gift_3d_memory_photos_v1";
             const STORAGE_GIFT_PAYLOAD_KEY = "love_gift_3d_payload_v1";
             const BASE_GIFT_URL = "https://nguyenbichhang67qn-boop.github.io/love-gift-3d/gift.html";
-            const MAX_QR_URL_LENGTH = 2500;
+            const MAX_QR_URL_LENGTH = 1750;
 
             const photoInput = document.getElementById("photoInput");
             const clearPhotosBtn = document.getElementById("clearPhotosBtn");
@@ -610,61 +600,56 @@
                 return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
             }
 
-            function renderCanvasToDataUrl(img, maxSide, quality) {
-                let w = img.naturalWidth || img.width || 80;
-                let h = img.naturalHeight || img.height || 80;
-                if (w > maxSide || h > maxSide) {
-                    if (w >= h) {
-                        h = Math.max(1, Math.round((h * maxSide) / w));
-                        w = maxSide;
-                    } else {
-                        w = Math.max(1, Math.round((w * maxSide) / h));
-                        h = maxSide;
-                    }
-                }
-                const c = document.createElement("canvas");
-                c.width = w;
-                c.height = h;
-                const cctx = c.getContext("2d");
-                cctx.drawImage(img, 0, 0, w, h);
-                return c.toDataURL("image/jpeg", quality);
-            }
-
-            function compressImageFile(file, maxSide, quality) {
+            function shrinkDataUrl(dataUrl, maxSide, quality) {
                 return new Promise((resolve) => {
-                    const reader = new FileReader();
-                    reader.onload = (ev) => {
-                        const img = new Image();
-                        img.onload = () => {
-                            resolve(renderCanvasToDataUrl(img, maxSide, quality));
-                        };
-                        img.onerror = () => resolve(null);
-                        img.src = ev.target.result;
+                    const img = new Image();
+                    img.onload = () => {
+                        let w = img.naturalWidth || img.width || 64;
+                        let h = img.naturalHeight || img.height || 64;
+                        if (w > maxSide || h > maxSide) {
+                            if (w >= h) {
+                                h = Math.max(1, Math.round((h * maxSide) / w));
+                                w = maxSide;
+                            } else {
+                                w = Math.max(1, Math.round((w * maxSide) / h));
+                                h = maxSide;
+                            }
+                        }
+                        const c = document.createElement("canvas");
+                        c.width = w;
+                        c.height = h;
+                        const cctx = c.getContext("2d");
+                        cctx.drawImage(img, 0, 0, w, h);
+                        resolve(c.toDataURL("image/jpeg", quality));
                     };
-                    reader.onerror = () => resolve(null);
-                    reader.readAsDataURL(file);
+                    img.onerror = () => resolve(dataUrl);
+                    img.src = dataUrl;
                 });
             }
 
-            function fitPhotosWithinQrLimit(photos, caption) {
+            async function compressImageFile(file, maxSide, quality) {
+                const rawUrl = await new Promise((resolve) => {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => resolve(ev.target.result);
+                    reader.onerror = () => resolve(null);
+                    reader.readAsDataURL(file);
+                });
+                if (!rawUrl) return null;
+                return shrinkDataUrl(rawUrl, maxSide, quality);
+            }
+
+            async function buildQrSafePhotos(photos, caption) {
                 if (!photos.length) return [];
                 const tiers = [
-                    { maxSide: 76, quality: 0.3 },
-                    { maxSide: 56, quality: 0.24 },
-                    { maxSide: 42, quality: 0.18 },
-                    { maxSide: 32, quality: 0.14 }
+                    { maxSide: 64, quality: 0.25 },
+                    { maxSide: 48, quality: 0.2 },
+                    { maxSide: 36, quality: 0.15 },
+                    { maxSide: 28, quality: 0.12 }
                 ];
 
                 for (let t = 0; t < tiers.length; t++) {
                     const { maxSide, quality } = tiers[t];
-                    const shrunk = photos.map((src) => {
-                        const img = new Image();
-                        img.src = src;
-                        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-                            return renderCanvasToDataUrl(img, maxSide, quality);
-                        }
-                        return src;
-                    });
+                    const shrunk = await Promise.all(photos.map((src) => shrinkDataUrl(src, maxSide, quality)));
                     const testUrl = `${BASE_GIFT_URL}?from=qr&heart=1#gift=${encodePayloadBase64Url({
                         heart: true,
                         photos: shrunk,
@@ -675,25 +660,8 @@
                     }
                 }
 
-                const fallbackTier = tiers[tiers.length - 1];
-                const candidate = photos.map((src) => {
-                    const img = new Image();
-                    img.src = src;
-                    return img.naturalWidth > 0 && img.naturalHeight > 0
-                        ? renderCanvasToDataUrl(img, fallbackTier.maxSide, fallbackTier.quality)
-                        : src;
-                });
-
-                while (candidate.length > 1) {
-                    candidate.pop();
-                    const testUrl = `${BASE_GIFT_URL}?from=qr&heart=1#gift=${encodePayloadBase64Url({
-                        heart: true,
-                        photos: candidate,
-                        caption: caption
-                    })}`;
-                    if (testUrl.length <= MAX_QR_URL_LENGTH) break;
-                }
-                return candidate;
+                const last = tiers[tiers.length - 1];
+                return Promise.all(photos.map((src) => shrinkDataUrl(src, last.maxSide, last.quality)));
             }
 
             function renderPhotoPreviews() {
@@ -702,7 +670,7 @@
                     photoSummaryText.textContent = "Chưa chọn ảnh nào";
                     return;
                 }
-                photoSummaryText.textContent = `Đang có ${compressedPhotos.length} ảnh`;
+                photoSummaryText.textContent = `Đã chọn ${compressedPhotos.length} ảnh`;
 
                 compressedPhotos.forEach((src, idx) => {
                     const wrap = document.createElement("div");
@@ -722,10 +690,10 @@
                     delBtn.textContent = "×";
                     delBtn.title = "Xóa ảnh này";
                     delBtn.className = "absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600/90 text-white text-xs leading-none flex items-center justify-center";
-                    delBtn.addEventListener("click", () => {
+                    delBtn.addEventListener("click", async () => {
                         compressedPhotos.splice(idx, 1);
                         renderPhotoPreviews();
-                        syncAndRenderQr();
+                        await syncAndRenderQr();
                     });
 
                     wrap.appendChild(img);
@@ -735,7 +703,7 @@
                 });
             }
 
-            function syncAndRenderQr() {
+            async function syncAndRenderQr() {
                 const subCaption = (subCaptionInput.value || "Forever & Always • My Love").trim();
                 const toastCaption = (toastCaptionInput.value || "").trim();
                 qrSubCaptionPreview.textContent = subCaption;
@@ -748,7 +716,7 @@
                     : "mt-3 text-sm text-rose-700";
 
                 const captionText = toastCaption || (compressedPhotos.length > 0 ? `Đang hiển thị ${compressedPhotos.length} ảnh kỷ niệm` : "");
-                const qrSafePhotos = compressedPhotos.length > 0 ? fitPhotosWithinQrLimit(compressedPhotos, captionText) : [];
+                const qrSafePhotos = compressedPhotos.length > 0 ? await buildQrSafePhotos(compressedPhotos, captionText) : [];
 
                 const payload = {
                     heart: true,
@@ -769,13 +737,9 @@
                 openGiftLinkBtn.href = currentShareUrl;
                 qrLinkPreview.textContent = currentShareUrl;
 
-                if (compressedPhotos.length > qrSafePhotos.length) {
+                if (currentShareUrl.length > MAX_QR_URL_LENGTH) {
                     qrCapacityWarning.textContent =
-                        `Mã QR chỉ chứa vừa ${qrSafePhotos.length}/${compressedPhotos.length} ảnh ở mức nén nhỏ — nếu muốn nhiều ảnh hoặc ảnh nét, hãy bấm "Sao chép link quà tặng có kèm ảnh".`;
-                    qrCapacityWarning.classList.remove("hidden");
-                } else if (currentShareUrl.length > 1600) {
-                    qrCapacityWarning.textContent =
-                        `Link QR dài ${currentShareUrl.length} ký tự — ảnh đã được nén nhỏ để nhúng thẳng vào QR.`;
+                        `Dữ liệu ảnh vẫn dài (${currentShareUrl.length} ký tự) — ảnh nhúng thẳng vào QR sẽ bị nén rất nhỏ, hoặc bạn nên gửi link thay vì quét QR.`;
                     qrCapacityWarning.classList.remove("hidden");
                 } else {
                     qrCapacityWarning.classList.add("hidden");
@@ -797,7 +761,7 @@
                     ctx.font = "600 12px Inter, sans-serif";
                     ctx.textAlign = "center";
                     ctx.textBaseline = "middle";
-                    ctx.fillText("Quá nhiều ảnh cho 1 mã QR, hãy bớt ảnh", qrCanvas.width / 2, qrCanvas.height / 2);
+                    ctx.fillText("Dung lượng ảnh vượt mức chứa của mã QR", qrCanvas.width / 2, qrCanvas.height / 2);
                     return;
                 }
                 if (heartFrame) {
@@ -828,44 +792,48 @@
                 const files = Array.from(e.target.files || []);
                 if (!files.length) return;
 
-                const results = await Promise.all(files.map((f) => compressImageFile(f, 76, 0.3)));
+                const results = await Promise.all(files.map((f) => compressImageFile(f, 64, 0.25)));
                 const valid = results.filter(Boolean);
                 compressedPhotos = compressedPhotos.concat(valid);
                 photoInput.value = "";
                 renderPhotoPreviews();
-                syncAndRenderQr();
+                await syncAndRenderQr();
             });
 
-            clearPhotosBtn.addEventListener("click", () => {
+            clearPhotosBtn.addEventListener("click", async () => {
                 compressedPhotos = [];
+                try {
+                    localStorage.removeItem(STORAGE_PHOTOS_KEY);
+                    localStorage.removeItem(STORAGE_GIFT_PAYLOAD_KEY);
+                } catch (_) {}
                 renderPhotoPreviews();
-                syncAndRenderQr();
+                await syncAndRenderQr();
             });
 
-            subCaptionInput.addEventListener("input", syncAndRenderQr);
-            toastCaptionInput.addEventListener("input", syncAndRenderQr);
+            subCaptionInput.addEventListener("input", () => syncAndRenderQr());
+            toastCaptionInput.addEventListener("input", () => syncAndRenderQr());
 
             document.querySelectorAll(".qr-color-btn").forEach((btn) => {
-                btn.addEventListener("click", () => {
+                btn.addEventListener("click", async () => {
                     qrColor = btn.getAttribute("data-qr-color") || "#ff2e63";
                     document.querySelectorAll(".qr-color-btn").forEach((b) => {
                         b.className = "qr-color-btn py-2 px-2 rounded-xl text-[11px] font-medium bg-white/10 text-pink-100 border border-white/10";
                     });
                     btn.className = "qr-color-btn py-2 px-2 rounded-xl text-[11px] font-medium bg-rose-600 text-white border border-rose-300/40";
-                    syncAndRenderQr();
+                    await syncAndRenderQr();
                 });
             });
 
-            toggleBgBtn.addEventListener("click", () => {
+            toggleBgBtn.addEventListener("click", async () => {
                 darkBg = !darkBg;
                 toggleBgBtn.textContent = darkBg ? "Nền: Đen sâu" : "Nền: Hồng nhạt";
-                syncAndRenderQr();
+                await syncAndRenderQr();
             });
 
-            toggleHeartFrameBtn.addEventListener("click", () => {
+            toggleHeartFrameBtn.addEventListener("click", async () => {
                 heartFrame = !heartFrame;
                 toggleHeartFrameBtn.textContent = heartFrame ? "Viền tim: Bật" : "Viền tim: Tắt";
-                syncAndRenderQr();
+                await syncAndRenderQr();
             });
 
             downloadQrBtn.addEventListener("click", () => {
