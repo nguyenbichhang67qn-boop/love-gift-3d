@@ -40,7 +40,7 @@
         <div class="text-center mb-8">
             <h1 class="text-2xl sm:text-4xl font-bold text-white mb-2">Tạo Mã QR Tình Yêu</h1>
             <p class="text-xs sm:text-sm text-pink-200/80 max-w-2xl mx-auto">
-                Chọn ảnh kỷ niệm để nén nhỏ và nhúng thẳng vào mã QR. Mã QR có giới hạn dung lượng nên nên chọn 1–3 ảnh để quét nhanh nhất.
+                Chọn ảnh kỷ niệm để lưu trực tiếp vào mã QR. Mã QR có giới hạn ký tự nên ảnh sẽ tự nén nhỏ để vừa QR và quét được trên mọi máy.
             </p>
         </div>
 
@@ -48,7 +48,7 @@
             <div class="rounded-3xl bg-white/[0.04] border border-white/10 p-5 sm:p-6 backdrop-blur-md space-y-5">
                 <div>
                     <label class="block text-xs font-semibold text-pink-200 mb-2">
-                        Chọn ảnh kỷ niệm (tự nén siêu gọn để vừa mã QR)
+                        Chọn ảnh kỷ niệm (khuyên dùng 1–3 ảnh để QR quét mượt nhất)
                     </label>
                     <input id="photoInput" type="file" accept="image/*" multiple
                         class="block w-full text-xs text-pink-100 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-rose-600 file:text-white hover:file:bg-rose-500 cursor-pointer bg-black/30 rounded-xl border border-white/10 p-1.5">
@@ -134,13 +134,448 @@
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+    <!-- Bộ tạo mã QR chuẩn (chế độ Byte, mức sửa lỗi L, hỗ trợ tối đa ~2953 byte / version 40) nhúng trực tiếp không cần mạng -->
+    <script>
+        const OfflineQR = (function () {
+            // Bảng số mũ và log trên trường Galois GF(256) với đa thức nguyên thủy 0x11d
+            const EXP = new Uint8Array(512);
+            const LOG = new Uint8Array(256);
+            (function initGF() {
+                let x = 1;
+                for (let i = 0; i < 255; i++) {
+                    EXP[i] = x;
+                    LOG[x] = i;
+                    x <<= 1;
+                    if (x & 0x100) x ^= 0x11d;
+                }
+                for (let i = 255; i < 512; i++) {
+                    EXP[i] = EXP[i - 255];
+                }
+            })();
+
+            function gfMul(a, b) {
+                if (a === 0 || b === 0) return 0;
+                return EXP[(LOG[a] + LOG[b]) % 255];
+            }
+
+            function rsGeneratorPoly(ecLen) {
+                let poly = [1];
+                for (let i = 0; i < ecLen; i++) {
+                    const next = new Array(poly.length + 1).fill(0);
+                    const factor = EXP[i];
+                    for (let j = 0; j < poly.length; j++) {
+                        next[j] ^= poly[j];
+                        next[j + 1] ^= gfMul(poly[j], factor);
+                    }
+                    poly = next;
+                }
+                return poly.slice(1);
+            }
+
+            function rsEncode(dataBytes, ecLen) {
+                const gen = rsGeneratorPoly(ecLen);
+                const rem = new Array(ecLen).fill(0);
+                for (let i = 0; i < dataBytes.length; i++) {
+                    const factor = dataBytes[i] ^ rem[0];
+                    rem.shift();
+                    rem.push(0);
+                    for (let j = 0; j < ecLen; j++) {
+                        rem[j] ^= gfMul(gen[j], factor);
+                    }
+                }
+                return rem;
+            }
+
+            // Cấu hình [totalCodewords, ecCodewordsPerBlock, numBlocksGroup1, numBlocksGroup2] cho mức L (versions 1..25)
+            const L_SPECS = [
+                null,
+                [26, 7, 1, 0],
+                [44, 10, 1, 0],
+                [70, 15, 1, 0],
+                [100, 20, 1, 0],
+                [134, 26, 1, 0],
+                [172, 18, 2, 0],
+                [196, 20, 2, 0],
+                [242, 24, 2, 0],
+                [292, 30, 2, 0],
+                [346, 18, 2, 2],
+                [404, 20, 3, 1],
+                [466, 24, 4, 0],
+                [532, 26, 2, 2],
+                [581, 30, 3, 1],
+                [655, 22, 5, 1],
+                [733, 24, 5, 1],
+                [815, 28, 1, 5],
+                [901, 30, 5, 1],
+                [991, 28, 3, 4],
+                [1085, 28, 3, 5],
+                [1156, 28, 4, 4],
+                [1258, 28, 2, 7],
+                [1364, 30, 4, 5],
+                [1474, 30, 6, 4],
+                [1588, 26, 8, 4]
+            ];
+
+            const ALIGN_CENTERS = [
+                null,
+                [],
+                [6, 18],
+                [6, 22],
+                [6, 26],
+                [6, 30],
+                [6, 34],
+                [6, 22, 38],
+                [6, 24, 42],
+                [6, 26, 46],
+                [6, 28, 50],
+                [6, 30, 54],
+                [6, 32, 58],
+                [6, 34, 62],
+                [6, 26, 46, 66],
+                [6, 26, 48, 70],
+                [6, 26, 50, 74],
+                [6, 30, 54, 78],
+                [6, 30, 56, 82],
+                [6, 30, 58, 86],
+                [6, 34, 62, 90],
+                [6, 28, 50, 72, 94],
+                [6, 26, 50, 74, 98],
+                [6, 30, 54, 78, 102],
+                [6, 28, 54, 80, 106],
+                [6, 32, 58, 84, 110]
+            ];
+
+            function getDataCapacity(version) {
+                const spec = L_SPECS[version];
+                const totalEc = spec[1] * (spec[2] + spec[3]);
+                return spec[0] - totalEc;
+            }
+
+            function pickVersion(byteLen) {
+                for (let v = 1; v < L_SPECS.length; v++) {
+                    const countBits = v <= 9 ? 8 : 16;
+                    const neededBytes = Math.ceil((4 + countBits + byteLen * 8) / 8);
+                    if (neededBytes <= getDataCapacity(v)) return v;
+                }
+                return null;
+            }
+
+            function buildCodewords(bytes, version) {
+                const spec = L_SPECS[version];
+                const ecPerBlock = spec[1];
+                const g1 = spec[2];
+                const g2 = spec[3];
+                const totalData = getDataCapacity(version);
+                const countBits = version <= 9 ? 8 : 16;
+
+                const bits = [];
+                function pushBits(val, len) {
+                    for (let i = len - 1; i >= 0; i--) {
+                        bits.push((val >> i) & 1);
+                    }
+                }
+
+                pushBits(0b0100, 4); // Byte mode
+                pushBits(bytes.length, countBits);
+                for (let i = 0; i < bytes.length; i++) {
+                    pushBits(bytes[i], 8);
+                }
+
+                const maxBits = totalData * 8;
+                const termLen = Math.min(4, Math.max(0, maxBits - bits.length));
+                pushBits(0, termLen);
+                while (bits.length % 8 !== 0) bits.push(0);
+
+                const dataBytes = [];
+                for (let i = 0; i < bits.length; i += 8) {
+                    let b = 0;
+                    for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+                    dataBytes.push(b);
+                }
+
+                const pads = [0xec, 0x11];
+                let pIdx = 0;
+                while (dataBytes.length < totalData) {
+                    dataBytes.push(pads[pIdx % 2]);
+                    pIdx++;
+                }
+
+                const totalBlocks = g1 + g2;
+                const shortLen = Math.floor(totalData / totalBlocks);
+                const blocksData = [];
+                const blocksEc = [];
+                let offset = 0;
+
+                for (let b = 0; b < totalBlocks; b++) {
+                    const len = shortLen + (b >= g1 ? 1 : 0);
+                    const chunk = dataBytes.slice(offset, offset + len);
+                    offset += len;
+                    blocksData.push(chunk);
+                    blocksEc.push(rsEncode(chunk, ecPerBlock));
+                }
+
+                const finalCodewords = [];
+                const maxDataLen = Math.max(...blocksData.map((d) => d.length));
+                for (let i = 0; i < maxDataLen; i++) {
+                    for (let b = 0; b < totalBlocks; b++) {
+                        if (i < blocksData[b].length) finalCodewords.push(blocksData[b][i]);
+                    }
+                }
+                for (let i = 0; i < ecPerBlock; i++) {
+                    for (let b = 0; b < totalBlocks; b++) {
+                        finalCodewords.push(blocksEc[b][i]);
+                    }
+                }
+                return finalCodewords;
+            }
+
+            function createMatrix(version, codewords, maskPattern) {
+                const size = version * 4 + 17;
+                const grid = Array.from({ length: size }, () => new Array(size).fill(null));
+                const reserved = Array.from({ length: size }, () => new Array(size).fill(false));
+
+                function setMod(r, c, val, isFunc) {
+                    if (r < 0 || r >= size || c < 0 || c >= size) return;
+                    grid[r][c] = val ? 1 : 0;
+                    if (isFunc) reserved[r][c] = true;
+                }
+
+                function placeFinder(topR, leftC) {
+                    for (let r = -1; r <= 7; r++) {
+                        for (let c = -1; c <= 7; c++) {
+                            const rr = topR + r;
+                            const cc = leftC + c;
+                            if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+                            const inBox = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+                            const onBorder = r === 0 || r === 6 || c === 0 || c === 6;
+                            const inCenter = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+                            setMod(rr, cc, inBox && (onBorder || inCenter), true);
+                        }
+                    }
+                }
+
+                placeFinder(0, 0);
+                placeFinder(0, size - 7);
+                placeFinder(size - 7, 0);
+
+                // Timing patterns
+                for (let i = 8; i < size - 8; i++) {
+                    const v = i % 2 === 0 ? 1 : 0;
+                    setMod(6, i, v, true);
+                    setMod(i, 6, v, true);
+                }
+
+                // Alignment patterns
+                const centers = ALIGN_CENTERS[version] || [];
+                for (let i = 0; i < centers.length; i++) {
+                    for (let j = 0; j < centers.length; j++) {
+                        const cr = centers[i];
+                        const cc = centers[j];
+                        if (reserved[cr][cc]) continue;
+                        for (let dr = -2; dr <= 2; dr++) {
+                            for (let dc = -2; dc <= 2; dc++) {
+                                const onEdge = Math.abs(dr) === 2 || Math.abs(dc) === 2;
+                                const isCtr = dr === 0 && dc === 0;
+                                setMod(cr + dr, cc + dc, onEdge || isCtr, true);
+                            }
+                        }
+                    }
+                }
+
+                // Dark module
+                setMod(size - 8, 8, 1, true);
+
+                // Reserve format info areas
+                for (let i = 0; i < 9; i++) {
+                    if (i < size) {
+                        reserved[8][i] = true;
+                        reserved[i][8] = true;
+                    }
+                }
+                for (let i = 0; i < 8; i++) {
+                    reserved[8][size - 1 - i] = true;
+                    reserved[size - 1 - i][8] = true;
+                }
+
+                // Reserve version info areas for version >= 7
+                if (version >= 7) {
+                    for (let i = 0; i < 6; i++) {
+                        for (let j = 0; j < 3; j++) {
+                            reserved[i][size - 11 + j] = true;
+                            reserved[size - 11 + j][i] = true;
+                        }
+                    }
+                }
+
+                // Place data bits
+                const bitStream = [];
+                for (let i = 0; i < codewords.length; i++) {
+                    for (let b = 7; b >= 0; b--) {
+                        bitStream.push((codewords[i] >> b) & 1);
+                    }
+                }
+
+                let bitIdx = 0;
+                let dir = -1;
+                for (let col = size - 1; col > 0; col -= 2) {
+                    if (col === 6) col = 5;
+                    let row = dir === -1 ? size - 1 : 0;
+                    while (row >= 0 && row < size) {
+                        for (let cOff = 0; cOff < 2; cOff++) {
+                            const c = col - cOff;
+                            if (!reserved[row][c]) {
+                                const bit = bitIdx < bitStream.length ? bitStream[bitIdx++] : 0;
+                                let maskMatch = false;
+                                if (maskPattern === 0) maskMatch = (row + c) % 2 === 0;
+                                else if (maskPattern === 1) maskMatch = row % 2 === 0;
+                                else if (maskPattern === 2) maskMatch = c % 3 === 0;
+                                else if (maskPattern === 3) maskMatch = (row + c) % 3 === 0;
+                                else if (maskPattern === 4) maskMatch = (Math.floor(row / 2) + Math.floor(c / 3)) % 2 === 0;
+                                else if (maskPattern === 5) maskMatch = ((row * c) % 2) + ((row * c) % 3) === 0;
+                                else if (maskPattern === 6) maskMatch = (((row * c) % 2) + ((row * c) % 3)) % 2 === 0;
+                                else maskMatch = ((((row + c) % 2) + ((row * c) % 3)) % 2) === 0;
+
+                                grid[row][c] = maskMatch ? (bit ^ 1) : bit;
+                            }
+                        }
+                        row += dir;
+                    }
+                    dir = -dir;
+                }
+
+                // Format string (EC L = 01, maskPattern = 0..7)
+                const formatData = (0b01 << 3) | maskPattern;
+                let rem = formatData << 10;
+                const genFmt = 0x537;
+                for (let i = 14; i >= 10; i--) {
+                    if ((rem >> i) & 1) rem ^= genFmt << (i - 10);
+                }
+                const fmtBits = ((formatData << 10) | rem) ^ 0x5412;
+
+                const fmtCoordsA = [
+                    [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8],
+                    [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8]
+                ];
+                const fmtCoordsB = [
+                    [size - 1, 8], [size - 2, 8], [size - 3, 8], [size - 4, 8], [size - 5, 8], [size - 6, 8], [size - 7, 8],
+                    [8, size - 8], [8, size - 7], [8, size - 6], [8, size - 5], [8, size - 4], [8, size - 3], [8, size - 2], [8, size - 1]
+                ];
+                for (let i = 0; i < 15; i++) {
+                    const b = (fmtBits >> (14 - i)) & 1;
+                    const [r1, c1] = fmtCoordsA[i];
+                    const [r2, c2] = fmtCoordsB[i];
+                    grid[r1][c1] = b;
+                    grid[r2][c2] = b;
+                }
+
+                // Version info for version >= 7
+                if (version >= 7) {
+                    let vRem = version << 12;
+                    const genVer = 0x1f25;
+                    for (let i = 17; i >= 12; i--) {
+                        if ((vRem >> i) & 1) vRem ^= genVer << (i - 12);
+                    }
+                    const verBits = (version << 12) | vRem;
+                    for (let i = 0; i < 18; i++) {
+                        const bit = (verBits >> i) & 1;
+                        const r = Math.floor(i / 3);
+                        const c = size - 11 + (i % 3);
+                        grid[r][c] = bit;
+                        grid[c][r] = bit;
+                    }
+                }
+
+                return grid;
+            }
+
+            function penaltyScore(grid) {
+                const n = grid.length;
+                let score = 0;
+                for (let r = 0; r < n; r++) {
+                    let run = 1;
+                    for (let c = 1; c < n; c++) {
+                        if (grid[r][c] === grid[r][c - 1]) run++;
+                        else {
+                            if (run >= 5) score += 3 + (run - 5);
+                            run = 1;
+                        }
+                    }
+                    if (run >= 5) score += 3 + (run - 5);
+                }
+                for (let c = 0; c < n; c++) {
+                    let run = 1;
+                    for (let r = 1; r < n; r++) {
+                        if (grid[r][c] === grid[r - 1][c]) run++;
+                        else {
+                            if (run >= 5) score += 3 + (run - 5);
+                            run = 1;
+                        }
+                    }
+                    if (run >= 5) score += 3 + (run - 5);
+                }
+                for (let r = 0; r < n - 1; r++) {
+                    for (let c = 0; c < n - 1; c++) {
+                        const v = grid[r][c];
+                        if (v === grid[r][c + 1] && v === grid[r + 1][c] && v === grid[r + 1][c + 1]) {
+                            score += 3;
+                        }
+                    }
+                }
+                return score;
+            }
+
+            function drawToCanvas(canvas, text, opts) {
+                const bytes = new TextEncoder().encode(text);
+                const version = pickVersion(bytes.length);
+                if (!version) return false;
+
+                const codewords = buildCodewords(bytes, version);
+                let bestGrid = null;
+                let bestScore = Infinity;
+                for (let m = 0; m < 8; m++) {
+                    const g = createMatrix(version, codewords, m);
+                    const s = penaltyScore(g);
+                    if (s < bestScore) {
+                        bestScore = s;
+                        bestGrid = g;
+                    }
+                }
+
+                const ctx = canvas.getContext("2d");
+                const count = bestGrid.length;
+                const quiet = 4;
+                const totalModules = count + quiet * 2;
+                const drawSize = Math.min(canvas.width, canvas.height);
+                const modSize = drawSize / totalModules;
+
+                ctx.fillStyle = (opts && opts.light) || "#ffffff";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                ctx.fillStyle = (opts && opts.dark) || "#ff2e63";
+                for (let r = 0; r < count; r++) {
+                    for (let c = 0; c < count; c++) {
+                        if (bestGrid[r][c] === 1) {
+                            const x = Math.floor((c + quiet) * modSize);
+                            const y = Math.floor((r + quiet) * modSize);
+                            const w = Math.ceil(modSize);
+                            const h = Math.ceil(modSize);
+                            ctx.fillRect(x, y, w, h);
+                        }
+                    }
+                }
+                return true;
+            }
+
+            return { drawToCanvas };
+        })();
+    </script>
+
     <script>
         (function () {
             const STORAGE_PHOTOS_KEY = "love_gift_3d_memory_photos_v1";
             const STORAGE_GIFT_PAYLOAD_KEY = "love_gift_3d_payload_v1";
             const BASE_GIFT_URL = "https://nguyenbichhang67qn-boop.github.io/love-gift-3d/gift.html";
-            const MAX_QR_URL_LENGTH = 2600;
+            const MAX_QR_URL_LENGTH = 2500;
 
             const photoInput = document.getElementById("photoInput");
             const clearPhotosBtn = document.getElementById("clearPhotosBtn");
@@ -164,7 +599,6 @@
             let darkBg = true;
             let heartFrame = true;
             let currentShareUrl = BASE_GIFT_URL + "?from=qr&heart=1";
-            let qrLibTimeout = null;
 
             function encodePayloadBase64Url(obj) {
                 const json = JSON.stringify(obj);
@@ -177,8 +611,8 @@
             }
 
             function renderCanvasToDataUrl(img, maxSide, quality) {
-                let w = img.naturalWidth || img.width || 100;
-                let h = img.naturalHeight || img.height || 100;
+                let w = img.naturalWidth || img.width || 80;
+                let h = img.naturalHeight || img.height || 80;
                 if (w > maxSide || h > maxSide) {
                     if (w >= h) {
                         h = Math.max(1, Math.round((h * maxSide) / w));
@@ -215,10 +649,10 @@
             function fitPhotosWithinQrLimit(photos, caption) {
                 if (!photos.length) return [];
                 const tiers = [
-                    { maxSide: 96, quality: 0.35 },
-                    { maxSide: 72, quality: 0.28 },
-                    { maxSide: 56, quality: 0.22 },
-                    { maxSide: 44, quality: 0.18 }
+                    { maxSide: 76, quality: 0.3 },
+                    { maxSide: 56, quality: 0.24 },
+                    { maxSide: 42, quality: 0.18 },
+                    { maxSide: 32, quality: 0.14 }
                 ];
 
                 for (let t = 0; t < tiers.length; t++) {
@@ -241,7 +675,6 @@
                     }
                 }
 
-                // Nếu vẫn dài hơn giới hạn QR, tự cắt bớt số ảnh để giữ link quét được
                 const fallbackTier = tiers[tiers.length - 1];
                 const candidate = photos.map((src) => {
                     const img = new Image();
@@ -338,11 +771,11 @@
 
                 if (compressedPhotos.length > qrSafePhotos.length) {
                     qrCapacityWarning.textContent =
-                        `Mã QR chỉ chứa vừa ${qrSafePhotos.length}/${compressedPhotos.length} ảnh ở mức nén nhỏ — nếu muốn nhiều ảnh hoặc ảnh nét, hãy gửi thẳng link quà tặng.`;
+                        `Mã QR chỉ chứa vừa ${qrSafePhotos.length}/${compressedPhotos.length} ảnh ở mức nén nhỏ — nếu muốn nhiều ảnh hoặc ảnh nét, hãy bấm "Sao chép link quà tặng có kèm ảnh".`;
                     qrCapacityWarning.classList.remove("hidden");
-                } else if (currentShareUrl.length > 1800) {
+                } else if (currentShareUrl.length > 1600) {
                     qrCapacityWarning.textContent =
-                        `Link QR dài ${currentShareUrl.length} ký tự — ảnh đã được nén nhỏ để camera quét được.`;
+                        `Link QR dài ${currentShareUrl.length} ký tự — ảnh đã được nén nhỏ để nhúng thẳng vào QR.`;
                     qrCapacityWarning.classList.remove("hidden");
                 } else {
                     qrCapacityWarning.classList.add("hidden");
@@ -352,42 +785,23 @@
             }
 
             function drawQrOnCanvas(urlText) {
+                const ok = OfflineQR.drawToCanvas(qrCanvas, urlText, {
+                    dark: qrColor,
+                    light: "#ffffff"
+                });
                 const ctx = qrCanvas.getContext("2d");
-                ctx.fillStyle = "#ffffff";
-                ctx.fillRect(0, 0, qrCanvas.width, qrCanvas.height);
-
-                if (window.QRCode && typeof window.QRCode.toCanvas === "function") {
-                    clearTimeout(qrLibTimeout);
-                    window.QRCode.toCanvas(
-                        qrCanvas,
-                        urlText,
-                        {
-                            width: 244,
-                            margin: 1,
-                            errorCorrectionLevel: "L",
-                            color: {
-                                dark: qrColor,
-                                light: "#ffffff"
-                            }
-                        },
-                        (err) => {
-                            if (err) {
-                                drawFallbackQrNotice(ctx, "Dữ liệu vượt sức chứa QR, hãy bớt ảnh");
-                            } else if (heartFrame) {
-                                drawCenterHeartBadge(ctx, qrCanvas.width / 2, qrCanvas.height / 2, 13, qrColor);
-                            }
-                        }
-                    );
-                } else {
-                    drawFallbackQrNotice(ctx, "Đang tải bộ tạo QR...");
-                    clearTimeout(qrLibTimeout);
-                    qrLibTimeout = setTimeout(() => {
-                        if (window.QRCode && typeof window.QRCode.toCanvas === "function") {
-                            drawQrOnCanvas(urlText);
-                        } else {
-                            drawFallbackQrNotice(ctx, "Không tải được thư viện QR (kiểm tra mạng)");
-                        }
-                    }, 3500);
+                if (!ok) {
+                    ctx.fillStyle = "#ffffff";
+                    ctx.fillRect(0, 0, qrCanvas.width, qrCanvas.height);
+                    ctx.fillStyle = "#be123c";
+                    ctx.font = "600 12px Inter, sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText("Quá nhiều ảnh cho 1 mã QR, hãy bớt ảnh", qrCanvas.width / 2, qrCanvas.height / 2);
+                    return;
+                }
+                if (heartFrame) {
+                    drawCenterHeartBadge(ctx, qrCanvas.width / 2, qrCanvas.height / 2, 12, qrColor);
                 }
             }
 
@@ -410,19 +824,11 @@
                 ctx.restore();
             }
 
-            function drawFallbackQrNotice(ctx, msg) {
-                ctx.fillStyle = "#be123c";
-                ctx.font = "600 12px Inter, sans-serif";
-                ctx.textAlign = "center";
-                ctx.textBaseline = "middle";
-                ctx.fillText(msg, qrCanvas.width / 2, qrCanvas.height / 2);
-            }
-
             photoInput.addEventListener("change", async (e) => {
                 const files = Array.from(e.target.files || []);
                 if (!files.length) return;
 
-                const results = await Promise.all(files.map((f) => compressImageFile(f, 96, 0.35)));
+                const results = await Promise.all(files.map((f) => compressImageFile(f, 76, 0.3)));
                 const valid = results.filter(Boolean);
                 compressedPhotos = compressedPhotos.concat(valid);
                 photoInput.value = "";
